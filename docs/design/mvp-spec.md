@@ -52,7 +52,7 @@ Jerarquia vertical (columna, `padding` 16 dp, `safeDrawing`):
    hi cap amb font gran). Dues seccions, en aquest ordre:
    1. **Nombre de camps**: etiqueta «Nombre de camps» i una fila amb dos botons grans **−** / **+**
       (`FilledTonalIconButton` 48×48 dp; `contentDescription` «Menys camps» / «Més camps») i el valor
-      en plural («N camps») al mig. El − es desactiva a 1 i el + a 12 (D-02, 1..12).
+      en plural («N camps») al mig. El − es desactiva a 1 i el + a 99 (límit de seguretat; el nombre de camps el decideix l'organitzador).
    2. **Tema**: etiqueta «Tema» i tres files seleccionables (`selectableGroup` + `RadioButton`),
       «Sistema» / «Clar» / «Fosc», 48 dp d'alçada mínima cadascuna i **tota la fila** com a objectiu
       (no només el cercle). «Sistema» és el valor per defecte i el que segueix el tema del telèfon;
@@ -70,7 +70,7 @@ cronòmetre corrent, aquest s'atura i compta (D-08). Confirmació prèvia amb di
 (veure textos): «En iniciar el compte enrere no es podrà cronometrar més.» [Cancel·la / Inicia].
 
 1 camp: fletxes ocultes al títol de l'hero i, quan no hi ha cap temporitzador, la llista queda
-buida; l'hero guanya 24 dp de `padding`. 12 camps: l'hero queda fix dalt i només la llista fa
+buida; l'hero guanya 24 dp de `padding`. Amb molts camps (p. ex. 99): l'hero queda fix dalt i només la llista fa
 scroll intern (2 columnes si amplada ≥600 dp, 1 si no).
 
 Horitzontal (amplada > alçada): dues columnes, hero compacte a l'esquerra (fila `‹ Camp N ›` amb
@@ -100,7 +100,7 @@ global: quan tots els camps són a 0 el peu passa a `Nova jornada` (icona reinic
 posa la jornada a zero (`resetDay`) i torna a la pantalla principal amb tots els cronòmetres a 0 i
 la llista buida (estat inicial). El gest de retorn fa llavors la mateixa acció que el botó.
 
-1 camp: una sola fila gran (tipografia 48 sp per al temps) i sense scroll. 12 camps: files de
+1 camp: una sola fila gran (tipografia 48 sp per al temps) i sense scroll. Molts camps (p. ex. 99): files de
 64 dp, scroll; la primera fila (la que acaba abans) sempre visible en obrir la pantalla.
 
 ## Clar / fosc i sol

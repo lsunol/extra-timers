@@ -116,7 +116,7 @@ class TimersCodecTest {
 
   @Test
   fun decode_nombreDeCampsForaDeRang_sAcota() {
-    val raw = "extra-timers-state/1\n20 7 99\n" + (0 until 20).joinToString("\n") { "1000 - -" } + "\n"
+    val raw = "extra-timers-state/1\n100 7 99\n" + (0 until 100).joinToString("\n") { "1000 - -" } + "\n"
 
     val restored = requireNotNull(TimersCodec.decode(raw))
 

@@ -119,6 +119,8 @@ data class Tournament(
     const val DEFAULT_FIELD_COUNT: Int = 6
 
     const val MIN_FIELD_COUNT: Int = 1
-    const val MAX_FIELD_COUNT: Int = 12
+
+    /** Límit de seguretat (no de producte): el nombre de camps el decideix l'organitzador. */
+    const val MAX_FIELD_COUNT: Int = 99
   }
 }

@@ -122,7 +122,7 @@ class CountdownScreenTest {
   }
 
   /**
-   * Regressió (revisió MVP): amb 12 camps, quan el primer acaba i baixa al final, la llista no ha de
+   * Regressió (revisió MVP): amb molts camps, quan el primer acaba i baixa al final, la llista no ha de
    * seguir la fila que s'ha mogut ni deixar els camps actius fora de vista: ha de tornar a dalt,
    * on hi ha el camp que acaba abans (D-04).
    */

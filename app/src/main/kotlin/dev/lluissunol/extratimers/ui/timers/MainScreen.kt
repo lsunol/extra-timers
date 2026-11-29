@@ -639,7 +639,7 @@ private fun FieldsList(
   modifier: Modifier = Modifier,
 ) {
   BoxWithConstraints(modifier = modifier) {
-    // 12 camps: dues columnes només si hi ha prou amplada (spec de disseny §1).
+    // Amb molts camps: dues columnes només si hi ha prou amplada (spec de disseny §1).
     val columns = if (maxWidth >= 600.dp) 2 else 1
     LazyVerticalGrid(
       columns = GridCells.Fixed(columns),
@@ -739,7 +739,7 @@ private fun EndOfDayButton(
 }
 
 /**
- * Configuració: nombre de camps (1..12, D-02) i tema (Sistema / Clar / Fosc). S'obre amb la roda
+ * Configuració: nombre de camps (1..99, D-02) i tema (Sistema / Clar / Fosc). S'obre amb la roda
  * dentada de la capçalera.
  *
  * El nombre es tria amb dos botons grans (48 dp) menys/plus i el valor al mig: amb el guant i el sol

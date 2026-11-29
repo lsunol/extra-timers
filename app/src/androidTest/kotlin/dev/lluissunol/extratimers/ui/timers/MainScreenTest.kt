@@ -110,7 +110,7 @@ class MainScreenTest {
     composeTestRule.onNodeWithText("5 camps").assertExists()
   }
 
-  /** Els botons de − / + es desactiven als extrems del rang 1..12. */
+  /** Els botons de − / + es desactiven als extrems del rang 1..99 (límit de seguretat). */
   @Test
   fun elsBotonsDeConfiguracioEsDesactivenAlMinimIAlMaxim() {
     mostraPantalla(List(1) { FieldTimer() })
@@ -118,8 +118,8 @@ class MainScreenTest {
     composeTestRule.onNodeWithContentDescription("Menys camps").assertIsNotEnabled()
     composeTestRule.onNodeWithContentDescription("Més camps").assertIsEnabled()
 
-    repeat(11) { composeTestRule.onNodeWithContentDescription("Més camps").performClick() }
-    composeTestRule.onNodeWithText("12 camps").assertExists()
+    repeat(98) { composeTestRule.onNodeWithContentDescription("Més camps").performClick() }
+    composeTestRule.onNodeWithText("99 camps").assertExists()
     composeTestRule.onNodeWithContentDescription("Més camps").assertIsNotEnabled()
     composeTestRule.onNodeWithContentDescription("Menys camps").assertIsEnabled()
   }
@@ -174,7 +174,7 @@ class MainScreenTest {
    * Regressió (QA M1): en una finestra més ampla que alta (horitzontal, ~310 dp d'alçada com
    * al Pixel 6 girat) l'hero ha de ser compacte
    * i el peu «Final de jornada» i el botó principal han de quedar visibles sense scroll de pàgina.
-   * Amb 12 camps la llista té el seu propi scroll.
+   * Amb molts camps la llista té el seu propi scroll.
    */
   @Test
   fun enHoritzontalElBotoIElPeuSonVisibles() {

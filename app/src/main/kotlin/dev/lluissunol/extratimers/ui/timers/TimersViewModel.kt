@@ -116,7 +116,7 @@ class TimersViewModel(
     mutate { state, _ -> state.copy(tournament = state.tournament.resetDay(), selectedField = 0) }
   }
 
-  /** Ajusta el nombre de camps (1..12) conservant els existents (D-02). */
+  /** Ajusta el nombre de camps (1..99) conservant els existents (D-02). */
   fun setFieldCount(count: Int) {
     mutate { state, _ ->
       val tournament = state.tournament.withFieldCount(count.coerceIn(Tournament.MIN_FIELD_COUNT, Tournament.MAX_FIELD_COUNT))
