@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import kotlinx.coroutines.delay
 
@@ -34,6 +35,9 @@ fun rememberTickerNow(active: Boolean): Long =
 /**
  * Text de temps amb figures tabulars (`tnum`): els dígits no canvien d'amplada i les xifres no
  * ballen quan passa un segon. Sempre en un color d'alt contrast (`onSurface`/`onPrimary`).
+ *
+ * [textAlign] serveix per centrar-lo a l'hero (`fillMaxWidth` + `Center`); a les files de les
+ * llistes es deixa per defecte.
  */
 @Composable
 fun TimerText(
@@ -41,12 +45,14 @@ fun TimerText(
   fontSize: TextUnit,
   color: Color,
   modifier: Modifier = Modifier,
+  textAlign: TextAlign? = null,
 ) {
   Text(
     text = text,
     modifier = modifier,
     color = color,
     maxLines = 1,
+    textAlign = textAlign,
     style = TextStyle(fontWeight = FontWeight.Bold, fontSize = fontSize, fontFeatureSettings = "tnum"),
   )
 }

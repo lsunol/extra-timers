@@ -1,15 +1,19 @@
 package dev.lluissunol.extratimers.ui.timers
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import dev.lluissunol.extratimers.domain.Countdown
 import dev.lluissunol.extratimers.domain.FieldTimer
@@ -37,7 +41,7 @@ class CountdownScreenTest {
       )
 
     composeTestRule.setContent {
-      ExtraTimersTheme { CountdownContent(state = state, now = 0L, onStopCountdown = {}) }
+      ExtraTimersTheme { CountdownContent(state = state, now = 0L, onStopCountdown = {}, onNewDay = {}) }
     }
 
     val primer = composeTestRule.onNodeWithText("20:00").assertIsDisplayed().getBoundsInRoot()
@@ -63,12 +67,58 @@ class CountdownScreenTest {
       )
 
     composeTestRule.setContent {
-      ExtraTimersTheme { CountdownContent(state = state, now = 0L, onStopCountdown = {}) }
+      ExtraTimersTheme { CountdownContent(state = state, now = 0L, onStopCountdown = {}, onNewDay = {}) }
     }
 
     composeTestRule.onNodeWithContentDescription("Camp 1, queden 01:12").assertExists()
     composeTestRule.onNodeWithContentDescription("Camp 2, acabat").assertExists()
     composeTestRule.onNodeWithContentDescription("Camp 3, queden 10:00").assertExists()
+  }
+
+  /** Mentre el compte enrere corre, l'única acció del peu és aturar-lo. */
+  @Test
+  fun mentreCorreElPeuAturaElCompteEnrere() {
+    composeTestRule.setContent {
+      ExtraTimersTheme {
+        CountdownContent(state = jornadaEnMarxa(), now = 0L, onStopCountdown = {}, onNewDay = {})
+      }
+    }
+
+    composeTestRule.onNodeWithText("Atura compte enrere").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Nova jornada").assertDoesNotExist()
+  }
+
+  /**
+   * Quan tots els camps han acabat, el peu passa a «Nova jornada» i deixa la jornada a zero: es
+   * torna a la pantalla principal amb tots els cronòmetres a 0 i la llista buida.
+   */
+  @Test
+  fun novaJornada_deixaTotAZero() {
+    var state by mutableStateOf(jornadaAcabada())
+    composeTestRule.setContent { ExtraTimersTheme { App(state, onState = { state = it }) } }
+
+    composeTestRule.onNodeWithText("Nova jornada").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Atura compte enrere").assertDoesNotExist()
+
+    composeTestRule.onNodeWithText("Nova jornada").performClick()
+
+    // Pantalla principal en estat inicial: hero a 00:00 i cap fila a la llista.
+    composeTestRule.onAllNodesWithText("00:00").assertCountEquals(1)
+    composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(1)
+    composeTestRule.onNodeWithText("Inicia").assertExists()
+    composeTestRule.onNodeWithText("Final de jornada").assertExists()
+  }
+
+  /** El gest de retorn del sistema fa la mateixa acció que el botó visible (aquí, «Nova jornada»). */
+  @Test
+  fun elGestDeRetornTambeDeixaTotAZero() {
+    var state by mutableStateOf(jornadaAcabada())
+    composeTestRule.setContent { ExtraTimersTheme { App(state, onState = { state = it }) } }
+
+    composeTestRule.runOnUiThread { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
+
+    composeTestRule.onAllNodesWithText("00:00").assertCountEquals(1)
+    composeTestRule.onNodeWithText("Inicia").assertExists()
   }
 
   /**
@@ -90,7 +140,7 @@ class CountdownScreenTest {
         )
       )
     composeTestRule.setContent {
-      ExtraTimersTheme { CountdownContent(state = state, now = 0L, onStopCountdown = {}) }
+      ExtraTimersTheme { CountdownContent(state = state, now = 0L, onStopCountdown = {}, onNewDay = {}) }
     }
 
     // L'usuari ha baixat fins al final de la llista.
@@ -112,5 +162,59 @@ class CountdownScreenTest {
     // I el camp acabat és al final (fora de vista): ha baixat, no ha desaparegut.
     composeTestRule.onNode(hasScrollAction()).performScrollToIndex(11)
     composeTestRule.onNodeWithContentDescription("Camp 1, acabat").assertExists()
+  }
+
+  /** Ronda amb dos camps que encara compten. */
+  private fun jornadaEnMarxa() =
+    TimersUiState(
+      tournament =
+        Tournament(
+          fields = List(2) { FieldTimer(accumulatedMs = 60_000L) },
+          countdowns = List(2) { Countdown(endsAt = 600_000L) },
+        )
+    )
+
+  /** Ronda amb dos camps que ja han arribat a zero (tots acabats). */
+  private fun jornadaAcabada() =
+    TimersUiState(
+      tournament =
+        Tournament(
+          fields = List(2) { FieldTimer(accumulatedMs = 60_000L) },
+          countdowns = List(2) { Countdown(endsAt = 0L) },
+        )
+    )
+
+  /**
+   * Arrel mínima equivalent a `MainActivity` (que és privada): tria la pantalla segons l'estat i
+   * aplica «Nova jornada» amb la mateixa transició pura que el ViewModel.
+   */
+  @Composable
+  private fun App(state: TimersUiState, onState: (TimersUiState) -> Unit) {
+    if (state.tournament.countdownRoundActive) {
+      CountdownContent(
+        state = state,
+        now = 0L,
+        onStopCountdown = { onState(state.copy(tournament = state.tournament.stopCountdown())) },
+        onNewDay = {
+          onState(state.copy(tournament = state.tournament.resetDay(), selectedField = 0))
+        },
+      )
+    } else {
+      MainContent(
+        state = state,
+        now = 0L,
+        onSelectField = { onState(state.copy(selectedField = it)) },
+        onPreviousField = {},
+        onNextField = {},
+        onToggleCurrent = {
+          onState(state.copy(tournament = state.tournament.toggleField(state.selectedField, 0L)))
+        },
+        onEndDay = { onState(state.copy(tournament = state.tournament.endDay(0L))) },
+        onResetDay = { onState(state.copy(tournament = state.tournament.resetDay())) },
+        onFieldCountChange = {
+          onState(state.copy(tournament = state.tournament.withFieldCount(it)))
+        },
+      )
+    }
   }
 }

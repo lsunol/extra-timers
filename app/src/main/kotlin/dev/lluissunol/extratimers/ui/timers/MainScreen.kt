@@ -32,10 +32,10 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,10 +54,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lluissunol.extratimers.R
@@ -112,8 +112,9 @@ fun MainScreen(
 /**
  * Contingut de la pantalla principal amb l'instant [now] ja resolt.
  *
- * Jerarquia (spec de disseny §1): capçalera, hero del camp actual, vista compacta de tots els camps
- * i peu fix amb «Final de jornada». L'hero queda fix dalt; només la llista fa scroll.
+ * Jerarquia (spec de disseny §1): capçalera (icona, nom i configuració), hero del camp actual,
+ * llista dels camps amb temporitzador i peu fix amb «Final de jornada». L'hero queda fix dalt;
+ * només la llista fa scroll.
  *
  * Layout responsive: en vertical es manté la columna (hero a dalt, llista amb scroll propi, peu
  * fix). Quan l'amplada supera l'alçada (horitzontal) es passa a dues columnes: hero compacte a
@@ -135,25 +136,24 @@ internal fun MainContent(
 ) {
   var showEndDialog by rememberSaveable { mutableStateOf(false) }
   var showResetDialog by rememberSaveable { mutableStateOf(false) }
-  var showFieldCountDialog by rememberSaveable { mutableStateOf(false) }
+  var showSettingsDialog by rememberSaveable { mutableStateOf(false) }
 
   val tournament = state.tournament
-  val activeFields = tournament.activeFieldCount(now)
-  // Aquesta pantalla només es mostra fora del compte enrere: n'hi ha prou amb els camps amb temps.
-  val showReset = tournament.hasActiveFields(now)
+  // La llista de baix només mostra els camps amb temporitzador: la jornada comença amb la llista
+  // buida i cada camp hi apareix en prémer «Inicia» (encara que el temps encara sigui 00:00).
+  val fieldsWithTimer = tournament.fieldsWithTimer(now)
+  val hasActivity = fieldsWithTimer.isNotEmpty()
 
   BoxWithConstraints(modifier = modifier.fillMaxSize().padding(16.dp)) {
     val landscape = maxWidth > maxHeight
     if (landscape) {
       Column(Modifier.fillMaxSize()) {
+        // En horitzontal no hi ha alçada per a una fila extra: el reinici va a la capçalera.
         Header(
-          activeFields = activeFields,
-          fieldCount = tournament.fieldCount,
-          onFieldCountClick = { showFieldCountDialog = true },
+          onSettingsClick = { showSettingsDialog = true },
+          onResetClick = if (hasActivity) ({ showResetDialog = true }) else null,
           compact = true,
-          onResetClick = if (showReset) ({ showResetDialog = true }) else null,
         )
-        Spacer(Modifier.height(8.dp))
         Row(
           modifier = Modifier.fillMaxWidth().weight(1f),
           horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -171,13 +171,13 @@ internal fun MainContent(
           )
           FieldsList(
             tournament = tournament,
+            fieldsWithTimer = fieldsWithTimer,
             selectedField = state.selectedField,
             now = now,
             onSelectField = onSelectField,
             modifier = Modifier.weight(1f).fillMaxHeight(),
           )
         }
-        Spacer(Modifier.height(8.dp))
         EndOfDayButton(
           enabled = tournament.hasActiveFields(now),
           onClick = { showEndDialog = true },
@@ -191,17 +191,16 @@ internal fun MainContent(
       Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(bottom = END_OF_DAY_HEIGHT + FOOTER_GAP)) {
           Header(
-            activeFields = activeFields,
-            fieldCount = tournament.fieldCount,
-            onFieldCountClick = { showFieldCountDialog = true },
+            onSettingsClick = { showSettingsDialog = true },
             compact = dense,
           )
-          if (showReset) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+          if (hasActivity) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
               TextButton(onClick = { showResetDialog = true }) {
                 Text(
                   text = stringResource(R.string.reset_day),
                   style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
               }
             }
@@ -219,6 +218,7 @@ internal fun MainContent(
           Spacer(Modifier.height(if (dense) 8.dp else 12.dp))
           FieldsList(
             tournament = tournament,
+            fieldsWithTimer = fieldsWithTimer,
             selectedField = state.selectedField,
             now = now,
             onSelectField = onSelectField,
@@ -280,29 +280,34 @@ internal fun MainContent(
     )
   }
 
-  if (showFieldCountDialog) {
-    FieldCountDialog(
+  if (showSettingsDialog) {
+    SettingsDialog(
       fieldCount = tournament.fieldCount,
-      onDismiss = { showFieldCountDialog = false },
+      onDismiss = { showSettingsDialog = false },
       onConfirm = { count ->
-        showFieldCountDialog = false
+        showSettingsDialog = false
         onFieldCountChange(count)
       },
     )
   }
 }
 
+/** Camps que tenen temporitzador: en marxa o amb temps acumulat. La resta no es llisten. */
+private fun Tournament.fieldsWithTimer(now: Long): List<Int> =
+  fields.indices.filter { index ->
+    fields[index].let { it.isRunning || it.elapsed(now) > 0 }
+  }
+
 /**
- * Capçalera: títol de l'app i comptador «Camps amb temps: n/N» (obre l'ajust de camps, D-02).
+ * Capçalera: icona de l'app, nom i accés a la configuració (la roda dentada obre el diàleg del
+ * nombre de camps, D-02). El reinici de jornada és text discret, mai dins del diàleg.
  *
- * En horitzontal ([compact], mida més justa) el reinici de jornada cap a la mateixa fila per no
- * gastar alçada; en vertical té la seva pròpia fila sota la capçalera.
+ * En vertical viu a sota la capçalera ([onResetClick] dibuixat pel pare); en horitzontal, on no hi
+ * ha alçada, va al final d'aquesta fila.
  */
 @Composable
 private fun Header(
-  activeFields: Int,
-  fieldCount: Int,
-  onFieldCountClick: () -> Unit,
+  onSettingsClick: () -> Unit,
   modifier: Modifier = Modifier,
   compact: Boolean = false,
   onResetClick: (() -> Unit)? = null,
@@ -311,6 +316,14 @@ private fun Header(
     modifier = modifier.fillMaxWidth().heightIn(min = if (compact) 48.dp else 56.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
+    // Icona provisional (TBD: la definitiva encara no existeix): el mateix cronòmetre del launcher.
+    Icon(
+      painter = painterResource(R.drawable.ic_timer),
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.primary,
+      modifier = Modifier.size(if (compact) 24.dp else 28.dp),
+    )
+    Spacer(Modifier.width(8.dp))
     Text(
       text = stringResource(R.string.app_name),
       style =
@@ -320,60 +333,27 @@ private fun Header(
       maxLines = 1,
       modifier = Modifier.weight(1f),
     )
-    FieldsCounter(
-      activeFields = activeFields,
-      fieldCount = fieldCount,
-      onClick = onFieldCountClick,
-      compact = compact,
-    )
     if (onResetClick != null) {
       TextButton(onClick = onResetClick) {
         Text(
           text = stringResource(R.string.reset_day),
           style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
+    }
+    IconButton(onClick = onSettingsClick) {
+      Icon(
+        painter = painterResource(R.drawable.ic_settings),
+        contentDescription = stringResource(R.string.settings),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(24.dp),
+      )
     }
   }
 }
 
-/**
- * Comptador «Camps amb temps: n/N»: és l'únic accés a l'ajust del nombre de camps, així que la
- * semàntica diu què fa (no només el text visible, que no explica que sigui tocable).
- */
-@Composable
-private fun FieldsCounter(
-  activeFields: Int,
-  fieldCount: Int,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-  compact: Boolean = false,
-) {
-  val action = stringResource(R.string.fields_with_time_action, activeFields, fieldCount)
-  Box(
-    modifier =
-      modifier
-        .heightIn(min = 48.dp)
-        .clip(RoundedCornerShape(8.dp))
-        .clickable(role = Role.Button, onClick = onClick)
-        // El text visible no diu que sigui un botó: es relleva per una descripció que diu què fa
-        // sense perdre la informació del comptador.
-        .clearAndSetSemantics { contentDescription = action }
-        .padding(horizontal = 8.dp),
-    contentAlignment = Alignment.Center,
-  ) {
-    Text(
-      text = stringResource(R.string.fields_with_time, activeFields, fieldCount),
-      style =
-        if (compact) MaterialTheme.typography.bodySmall
-        else MaterialTheme.typography.bodyMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      maxLines = 1,
-    )
-  }
-}
-
-/** Hero del camp actual: nom gran, estat, temps acumulat, fletxes i botó principal. */
+/** Hero del camp actual: `‹ Camp N ›`, temps acumulat centrat i botó principal. */
 @Composable
 private fun HeroCard(
   field: FieldTimer,
@@ -418,7 +398,60 @@ private fun HeroCard(
 }
 
 /**
- * Hero complet (vertical): camp gran, estat, temps a 72 sp, fletxes i botó principal.
+ * Fila del títol de l'hero (D-03): `‹ Camp N ›`. Les fletxes comparteixen fila amb el títol, que
+ * queda centrat; amb un sol camp s'amaguen (no deshabilitades: no han de semblar trencades).
+ */
+@Composable
+private fun HeroTitleRow(
+  fieldIndex: Int,
+  fieldCount: Int,
+  titleSize: TextUnit,
+  arrowSize: Dp,
+  iconSize: Dp,
+  onPrevious: () -> Unit,
+  onNext: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Row(
+    modifier = modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    if (fieldCount > 1) {
+      ArrowButton(
+        iconRes = R.drawable.ic_chevron_left,
+        description = stringResource(R.string.previous_camp),
+        onClick = onPrevious,
+        buttonSize = arrowSize,
+        iconSize = iconSize,
+      )
+    } else {
+      Spacer(Modifier.size(arrowSize))
+    }
+    Text(
+      text = stringResource(R.string.camp, fieldIndex + 1),
+      fontSize = titleSize,
+      fontWeight = FontWeight.Bold,
+      color = MaterialTheme.colorScheme.onSurface,
+      textAlign = TextAlign.Center,
+      maxLines = 1,
+      modifier = Modifier.weight(1f),
+    )
+    if (fieldCount > 1) {
+      ArrowButton(
+        iconRes = R.drawable.ic_chevron_right,
+        description = stringResource(R.string.next_camp),
+        onClick = onNext,
+        buttonSize = arrowSize,
+        iconSize = iconSize,
+      )
+    } else {
+      Spacer(Modifier.size(arrowSize))
+    }
+  }
+}
+
+/**
+ * Hero complet (vertical): `‹ Camp N ›`, temps a 72 sp centrat i botó principal.
  *
  * Amb [dense] (pantalles baixes o font gran) baixa temps, tipografia i separacions: l'hero ha de
  * deixar almenys una fila visible de la llista de camps. És la mateixa jerarquia, més justa.
@@ -441,41 +474,23 @@ private fun FullHero(
   }
   val arrowSize = if (dense) 48.dp else 56.dp
   Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = verticalPadding)) {
-    Text(
-      text = stringResource(R.string.camp, fieldIndex + 1),
-      fontSize = if (dense) 32.sp else 40.sp,
-      fontWeight = FontWeight.Bold,
-      color = MaterialTheme.colorScheme.onSurface,
-      maxLines = 1,
+    HeroTitleRow(
+      fieldIndex = fieldIndex,
+      fieldCount = fieldCount,
+      titleSize = if (dense) 32.sp else 40.sp,
+      arrowSize = arrowSize,
+      iconSize = if (dense) 28.dp else 32.dp,
+      onPrevious = onPrevious,
+      onNext = onNext,
     )
-    Spacer(Modifier.height(if (dense) 6.dp else 8.dp))
-    StatusPill(isRunning = field.isRunning)
     Spacer(Modifier.height(if (dense) 8.dp else 12.dp))
     TimerText(
       text = formatElapsed(field.elapsed(now)),
       fontSize = if (dense) 56.sp else 72.sp,
       color = MaterialTheme.colorScheme.onSurface,
+      modifier = Modifier.fillMaxWidth(),
+      textAlign = TextAlign.Center,
     )
-    if (fieldCount > 1) {
-      Spacer(Modifier.height(if (dense) 6.dp else 8.dp))
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        ArrowButton(
-          iconRes = R.drawable.ic_chevron_left,
-          description = stringResource(R.string.previous_camp),
-          onClick = onPrevious,
-          buttonSize = arrowSize,
-        )
-        ArrowButton(
-          iconRes = R.drawable.ic_chevron_right,
-          description = stringResource(R.string.next_camp),
-          onClick = onNext,
-          buttonSize = arrowSize,
-        )
-      }
-    }
     Spacer(Modifier.height(if (dense) 10.dp else 16.dp))
     Button(
       onClick = onToggle,
@@ -504,9 +519,9 @@ private fun FullHero(
 }
 
 /**
- * Hero compacte per a pantalles baixes (horitzontal): títol i estat en una fila, temps a 44 sp i
- * fletxes + botó principal en una altra, perquè tot cap en ~360 dp d'alçada. Si encara no hi cabés,
- * el propi hero fa scroll (la llista té el seu, no n'està ni un dins de l'altre).
+ * Hero compacte per a pantalles baixes (horitzontal): `‹ Camp N ›` a dalt, temps centrat i botó
+ * principal a sota, perquè tot cap en ~300 dp d'alçada. Si encara no hi cabés, el propi hero fa
+ * scroll (la llista té el seu, no n'està ni un dins de l'altre).
  */
 @Composable
 private fun CompactHero(
@@ -523,101 +538,48 @@ private fun CompactHero(
       Modifier
         .fillMaxWidth()
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = 16.dp, vertical = 10.dp)
+        .padding(horizontal = 16.dp, vertical = 8.dp)
   ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      Text(
-        text = stringResource(R.string.camp, fieldIndex + 1),
-        fontSize = 28.sp,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
-      )
-      Spacer(Modifier.width(10.dp))
-      StatusPill(isRunning = field.isRunning)
-    }
-    Spacer(Modifier.height(2.dp))
+    HeroTitleRow(
+      fieldIndex = fieldIndex,
+      fieldCount = fieldCount,
+      titleSize = 26.sp,
+      arrowSize = 40.dp,
+      iconSize = 24.dp,
+      onPrevious = onPrevious,
+      onNext = onNext,
+    )
+    Spacer(Modifier.height(4.dp))
     TimerText(
       text = formatElapsed(field.elapsed(now)),
-      fontSize = 44.sp,
+      fontSize = 40.sp,
       color = MaterialTheme.colorScheme.onSurface,
+      modifier = Modifier.fillMaxWidth(),
+      textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(6.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      if (fieldCount > 1) {
-        ArrowButton(
-          iconRes = R.drawable.ic_chevron_left,
-          description = stringResource(R.string.previous_camp),
-          onClick = onPrevious,
-          buttonSize = 48.dp,
-          iconSize = 28.dp,
-        )
-        Spacer(Modifier.width(8.dp))
-        ArrowButton(
-          iconRes = R.drawable.ic_chevron_right,
-          description = stringResource(R.string.next_camp),
-          onClick = onNext,
-          buttonSize = 48.dp,
-          iconSize = 28.dp,
-        )
-        Spacer(Modifier.width(12.dp))
-      }
-      Button(
-        onClick = onToggle,
-        modifier = Modifier.weight(1f).height(56.dp),
-        colors =
-          ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-          ),
-      ) {
-        Icon(
-          painter =
-            painterResource(
-              if (field.isRunning) R.drawable.ic_pause else R.drawable.ic_play
-            ),
-          contentDescription = null,
-          modifier = Modifier.size(24.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-          text = stringResource(if (field.isRunning) R.string.pause else R.string.start),
-          fontSize = 18.sp,
-          maxLines = 1,
-        )
-      }
-    }
-  }
-}
-
-/** Pastilla d'estat: icona + text, amb fons sòlid (no només color) per a ple sol. */
-@Composable
-private fun StatusPill(isRunning: Boolean, modifier: Modifier = Modifier) {
-  val container =
-    if (isRunning) MaterialTheme.colorScheme.primaryContainer
-    else MaterialTheme.colorScheme.secondaryContainer
-  val content =
-    if (isRunning) MaterialTheme.colorScheme.onPrimaryContainer
-    else MaterialTheme.colorScheme.onSecondaryContainer
-  Surface(
-    modifier = modifier.height(32.dp),
-    shape = RoundedCornerShape(50),
-    color = container,
-    contentColor = content,
-  ) {
-    Row(
-      modifier = Modifier.padding(horizontal = 12.dp),
-      verticalAlignment = Alignment.CenterVertically,
+    Button(
+      onClick = onToggle,
+      modifier = Modifier.fillMaxWidth().height(56.dp),
+      colors =
+        ButtonDefaults.buttonColors(
+          containerColor = MaterialTheme.colorScheme.primary,
+          contentColor = MaterialTheme.colorScheme.onPrimary,
+        ),
     ) {
       Icon(
-        painter = painterResource(if (isRunning) R.drawable.ic_pause else R.drawable.ic_play),
+        painter =
+          painterResource(
+            if (field.isRunning) R.drawable.ic_pause else R.drawable.ic_play
+          ),
         contentDescription = null,
-        modifier = Modifier.size(20.dp),
+        modifier = Modifier.size(24.dp),
       )
-      Spacer(Modifier.width(6.dp))
+      Spacer(Modifier.width(8.dp))
       Text(
-        text = stringResource(if (isRunning) R.string.status_running else R.string.status_stopped),
-        fontSize = 16.sp,
+        text = stringResource(if (field.isRunning) R.string.pause else R.string.start),
+        fontSize = 18.sp,
+        maxLines = 1,
       )
     }
   }
@@ -649,10 +611,15 @@ private fun ArrowButton(
   }
 }
 
-/** Vista compacta de tots els camps: tocar una fila selecciona aquell camp. */
+/**
+ * Vista compacta dels camps amb temporitzador: tocar una fila selecciona aquell camp.
+ *
+ * L'ordre és sempre per número de camp i només s'hi llisten [fieldsWithTimer].
+ */
 @Composable
 private fun FieldsList(
   tournament: Tournament,
+  fieldsWithTimer: List<Int>,
   selectedField: Int,
   now: Long,
   onSelectField: (Int) -> Unit,
@@ -669,7 +636,7 @@ private fun FieldsList(
       verticalArrangement = Arrangement.spacedBy(8.dp),
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      items(tournament.fieldCount) { index ->
+      items(fieldsWithTimer) { index ->
         FieldRow(
           fieldIndex = index,
           elapsed = tournament.fields[index].elapsed(now),
@@ -758,9 +725,12 @@ private fun EndOfDayButton(
   }
 }
 
-/** Diàleg per ajustar el nombre de camps (1..12, D-02). */
+/**
+ * Configuració (de moment només el nombre de camps, 1..12, D-02). S'obre amb la roda dentada de la
+ * capçalera.
+ */
 @Composable
-private fun FieldCountDialog(
+private fun SettingsDialog(
   fieldCount: Int,
   onDismiss: () -> Unit,
   onConfirm: (Int) -> Unit,
@@ -768,9 +738,14 @@ private fun FieldCountDialog(
   var selected by remember { mutableIntStateOf(fieldCount) }
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(stringResource(R.string.field_count_title)) },
+    title = { Text(stringResource(R.string.settings_title)) },
     text = {
       Column {
+        Text(
+          text = stringResource(R.string.field_count_label),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text(
           text = pluralStringResource(R.plurals.field_count_value, selected, selected),
           style = MaterialTheme.typography.bodyLarge,

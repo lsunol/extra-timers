@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +22,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -47,30 +45,41 @@ import dev.lluissunol.extratimers.domain.formatRemaining
  * Pantalla de compte enrere (D-04, D-05).
  *
  * Versió amb estat propi: manté la pantalla encesa mentre dura, fa que el gest de retorn equivalgui
- * a «Atura compte enrere» i n'hi ha prou amb un ticker (un de sol per pantalla). El dibuix viu a
+ * al botó del peu i n'hi ha prou amb un ticker (un de sol per pantalla). El dibuix viu a
  * [CountdownContent], que és el que proven els tests de Compose.
  */
 @Composable
 fun CountdownScreen(
   state: TimersUiState,
   onStopCountdown: () -> Unit,
+  onNewDay: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val now = rememberTickerNow(active = !state.tournament.allFinished(SystemClock.elapsedRealtime()))
-  CountdownContent(state = state, now = now, onStopCountdown = onStopCountdown, modifier = modifier)
+  CountdownContent(
+    state = state,
+    now = now,
+    onStopCountdown = onStopCountdown,
+    onNewDay = onNewDay,
+    modifier = modifier,
+  )
 }
 
 /**
  * Contingut de la pantalla de compte enrere amb l'instant [now] ja resolt.
  *
- * Jerarquia (spec de disseny §2): avís persistent, llista ordenada pel que acaba abans, i peu fix
- * amb «Atura compte enrere» / «Torna».
+ * Jerarquia (spec de disseny §2): llista ordenada pel que acaba abans i peu fix. Sense capçalera ni
+ * avisos: el que cal saber (quina li queda, qui ha acabat) ja és a cada fila.
+ *
+ * Quan els camps han acabat, el peu passa a «Nova jornada» i posa la jornada a zero (tornant a
+ * l'estat inicial de la pantalla principal); el gest de retorn fa la mateixa acció que el botó.
  */
 @Composable
 internal fun CountdownContent(
   state: TimersUiState,
   now: Long,
   onStopCountdown: () -> Unit,
+  onNewDay: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val tournament = state.tournament
@@ -94,18 +103,10 @@ internal fun CountdownContent(
     onDispose { view.keepScreenOn = false }
   }
 
-  // El gest de retorn del sistema equival al botó «Atura compte enrere».
-  BackHandler { onStopCountdown() }
+  // El gest de retorn del sistema equival al botó visible (aturar o començar una jornada nova).
+  BackHandler { if (finished) onNewDay() else onStopCountdown() }
 
   Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
-    CountdownBanner()
-    Spacer(Modifier.height(12.dp))
-    Text(
-      text = stringResource(if (finished) R.string.all_finished else R.string.countdown_title),
-      style = MaterialTheme.typography.titleLarge,
-      color = MaterialTheme.colorScheme.onSurface,
-    )
-    Spacer(Modifier.height(8.dp))
     LazyColumn(
       state = listState,
       modifier = Modifier.weight(1f),
@@ -120,34 +121,11 @@ internal fun CountdownContent(
       }
     }
     Spacer(Modifier.height(12.dp))
-    StopCountdownButton(finished = finished, onClick = onStopCountdown)
-  }
-}
-
-/** Avís persistent: la pantalla no s'apagarà i sonarà un xiulet a cada camp que arribi a zero. */
-@Composable
-private fun CountdownBanner(modifier: Modifier = Modifier) {
-  Surface(
-    modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
-    shape = RoundedCornerShape(12.dp),
-    color = MaterialTheme.colorScheme.tertiaryContainer,
-    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-  ) {
-    Row(
-      modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Icon(
-        painter = painterResource(R.drawable.ic_bell),
-        contentDescription = null,
-        modifier = Modifier.size(20.dp),
-      )
-      Spacer(Modifier.width(8.dp))
-      Text(
-        text = stringResource(R.string.countdown_banner),
-        style = MaterialTheme.typography.bodyMedium,
-      )
-    }
+    BottomButton(
+      finished = finished,
+      onStopCountdown = onStopCountdown,
+      onNewDay = onNewDay,
+    )
   }
 }
 
@@ -231,15 +209,16 @@ private fun CountdownRow(
   }
 }
 
-/** Peu fix: «Atura compte enrere» (o «Torna» quan tots els camps han acabat). */
+/** Peu fix: «Atura compte enrere» o, quan tots han acabat, «Nova jornada» (posa tot a zero). */
 @Composable
-private fun StopCountdownButton(
+private fun BottomButton(
   finished: Boolean,
-  onClick: () -> Unit,
+  onStopCountdown: () -> Unit,
+  onNewDay: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   OutlinedButton(
-    onClick = onClick,
+    onClick = if (finished) onNewDay else onStopCountdown,
     modifier = modifier.fillMaxWidth().height(56.dp),
     colors =
       ButtonDefaults.outlinedButtonColors(
@@ -248,13 +227,13 @@ private fun StopCountdownButton(
       ),
   ) {
     Icon(
-      painter = painterResource(if (finished) R.drawable.ic_arrow_back else R.drawable.ic_pause),
+      painter = painterResource(if (finished) R.drawable.ic_restart else R.drawable.ic_pause),
       contentDescription = null,
       modifier = Modifier.size(20.dp),
     )
     Spacer(Modifier.width(8.dp))
     Text(
-      text = stringResource(if (finished) R.string.back else R.string.stop_countdown),
+      text = stringResource(if (finished) R.string.new_day else R.string.stop_countdown),
       fontSize = 18.sp,
     )
   }

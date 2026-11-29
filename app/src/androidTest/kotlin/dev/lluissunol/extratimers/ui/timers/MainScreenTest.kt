@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
@@ -14,6 +18,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -26,24 +31,64 @@ import org.junit.Test
 /**
  * Tests de la pantalla principal amb [MainContent] (la versió sense ticker): l'instant és fix, així
  * que els temps són deterministes i no depenen del rellotge de l'emulador.
+ *
+ * L'estat l'hostatja el test i s'actualitza amb les mateixes transicions pures que el ViewModel, de
+ * manera que es poden provar les interaccions (engegar un camp, obrir la configuració).
  */
 class MainScreenTest {
 
   @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
+  /** Llista buida al principi: només l'hero del camp actual, cap fila a sota. */
+  @Test
+  fun laLlistaComencaBuidaICapCampNoTeTemps() {
+    mostraPantalla(listOf(FieldTimer(), FieldTimer(), FieldTimer()))
+
+    // El camp actual només surt a l'hero (una vegada) i el temps és el de l'hero.
+    composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(1)
+    composeTestRule.onAllNodesWithText("00:00").assertCountEquals(1)
+    composeTestRule.onNodeWithText("Final de jornada").assertIsNotEnabled()
+  }
+
+  /** En prémer «Inicia», el camp apareix a la llista encara que el temps sigui 00:00. */
+  @Test
+  fun elCampApareixALlistaEnPremerInicia() {
+    mostraPantalla(listOf(FieldTimer(), FieldTimer(), FieldTimer()))
+    composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(1)
+
+    composeTestRule.onNodeWithText("Inicia").performClick()
+
+    // Ara el camp 1 surt a l'hero i a la llista (i el botó passa a «Atura»).
+    composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(2)
+    composeTestRule.onAllNodesWithText("00:00").assertCountEquals(2)
+    composeTestRule.onNodeWithText("Atura").assertExists()
+    // Els camps sense temporitzador no es llisten mai.
+    composeTestRule.onAllNodesWithText("Camp 2").assertCountEquals(0)
+  }
+
+  /** La roda dentada de la capçalera obre la configuració (de moment, el nombre de camps). */
+  @Test
+  fun laRodaDentadaObreLaConfiguracio() {
+    mostraPantalla(List(6) { FieldTimer() })
+
+    composeTestRule.onNodeWithContentDescription("Configuració").performClick()
+
+    composeTestRule.onNodeWithText("Nombre de camps").assertExists()
+    composeTestRule.onNodeWithText("6 camps").assertExists()
+    composeTestRule.onNodeWithText("Desa").assertExists()
+  }
+
+  /** L'hero mostra el camp actual i el temps acumulat, amb la llista dels camps amb temps. */
   @Test
   fun mostraElCampActualIElTempsAcumulat() {
     mostraPantalla(listOf(FieldTimer(accumulatedMs = 30_000L), FieldTimer()))
 
-    // El comptador és l'únic accés a l'ajust de camps: la seva semàntica diu què fa (M5).
-    composeTestRule
-      .onNodeWithContentDescription("Camps amb temps: 1 de 2. Toca per canviar el nombre de camps")
-      .assertExists()
-    composeTestRule.onNodeWithText("Aturat").assertExists()
-    // El camp 1 i el seu temps surten a l'hero i a la fila compacta de la llista.
+    composeTestRule.onNodeWithContentDescription("Configuració").assertExists()
+    composeTestRule.onNodeWithText("Inicia").assertExists()
+    // El camp 1 i el seu temps surten a l'hero i a la fila de la llista (el camp 2, sense temps, no).
     composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(2)
     composeTestRule.onAllNodesWithText("00:30").assertCountEquals(2)
-    composeTestRule.onNodeWithText("Inicia").assertExists()
+    composeTestRule.onAllNodesWithText("Camp 2").assertCountEquals(0)
   }
 
   @Test
@@ -68,6 +113,8 @@ class MainScreenTest {
 
     composeTestRule.onNodeWithText("Inicia").assertIsDisplayed()
     composeTestRule.onNodeWithText("Final de jornada").assertIsDisplayed()
+    // En horitzontal les fletxes comparteixen fila amb el títol del camp.
+    composeTestRule.onNodeWithContentDescription("Camp següent").assertIsDisplayed()
   }
 
   /**
@@ -106,19 +153,26 @@ class MainScreenTest {
 
   @Composable
   private fun screen(fields: List<FieldTimer>) {
+    var state by
+      remember {
+        mutableStateOf(
+          TimersUiState(
+            tournament = Tournament(fields = fields, countdowns = List(fields.size) { null })
+          )
+        )
+      }
     MainContent(
-      state =
-        TimersUiState(
-          tournament = Tournament(fields = fields, countdowns = List(fields.size) { null })
-        ),
+      state = state,
       now = 0L,
-      onSelectField = {},
+      onSelectField = { state = state.copy(selectedField = it) },
       onPreviousField = {},
       onNextField = {},
-      onToggleCurrent = {},
-      onEndDay = {},
-      onResetDay = {},
-      onFieldCountChange = {},
+      onToggleCurrent = {
+        state = state.copy(tournament = state.tournament.toggleField(state.selectedField, 0L))
+      },
+      onEndDay = { state = state.copy(tournament = state.tournament.endDay(0L)) },
+      onResetDay = { state = state.copy(tournament = state.tournament.resetDay()) },
+      onFieldCountChange = { state = state.copy(tournament = state.tournament.withFieldCount(it)) },
     )
   }
 }

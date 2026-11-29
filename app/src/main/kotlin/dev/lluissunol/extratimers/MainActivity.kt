@@ -126,6 +126,9 @@ private fun ExtraTimersApp(viewModel: TimersViewModel) {
         CountdownScreen(
           state = state,
           onStopCountdown = viewModel::stopCountdown,
+          // «Nova jornada» (tots els camps acabats) deixa la jornada a zero: mateixa acció que el
+          // reinici de la pantalla principal.
+          onNewDay = viewModel::resetDay,
           modifier = Modifier.padding(padding),
         )
       } else {
