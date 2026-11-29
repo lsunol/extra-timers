@@ -4,12 +4,14 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +23,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,14 +33,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lluissunol.extratimers.service.CountdownService
 import dev.lluissunol.extratimers.ui.theme.ExtraTimersTheme
 import dev.lluissunol.extratimers.ui.timers.CountdownScreen
 import dev.lluissunol.extratimers.ui.timers.MainScreen
+import dev.lluissunol.extratimers.ui.timers.TimersUiState
 import dev.lluissunol.extratimers.ui.timers.TimersViewModel
 import kotlinx.coroutines.launch
 
@@ -54,7 +60,45 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
-    setContent { ExtraTimersTheme { ExtraTimersApp(timersViewModel) } }
+    setContent { ExtraTimersRoot(timersViewModel, window) }
+  }
+}
+
+/**
+ * Arrel de l'app: resol el tema (Sistema / Clar / Fosc), ajusta les barres del sistema i deixa la
+ * resta a [ExtraTimersApp].
+ *
+ * El tema efectiu es decideix aquí perquè [ExtraTimersTheme] embolcalla tota la UI: quan és forçat
+ * (Clar amb el sistema en fosc, o al revés) les barres del sistema no se n'assabenten, i per això
+ * cal ajustar-ne la iconografia a mà ([SystemBarsAppearance]).
+ */
+@Composable
+private fun ExtraTimersRoot(viewModel: TimersViewModel, window: Window) {
+  val state by viewModel.uiState.collectAsStateWithLifecycle()
+  val darkTheme = state.themeMode.isDark(isSystemInDarkTheme())
+  ExtraTimersTheme(darkTheme = darkTheme) {
+    SystemBarsAppearance(darkTheme = darkTheme, window = window)
+    ExtraTimersApp(viewModel = viewModel, state = state)
+  }
+}
+
+/**
+ * Iconografia de les barres d'estat i navegació segons el tema efectiu.
+ *
+ * `enableEdgeToEdge()` les ajusta només en crear l'Activity i a partir del tema del sistema; amb un
+ * tema forçat cal repetir-ho cada cop que canvia el tema o l'estat del sistema (un `SideEffect`
+ * s'executa a cada recomposició reeixida i sempre deixa el valor correcte).
+ */
+@Composable
+private fun SystemBarsAppearance(darkTheme: Boolean, window: Window) {
+  val view = LocalView.current
+  if (view.isInEditMode) return
+  SideEffect {
+    WindowCompat.getInsetsController(window, view).apply {
+      // Tema fosc = fons fosc = icones clares (isAppearanceLight… = false).
+      isAppearanceLightStatusBars = !darkTheme
+      isAppearanceLightNavigationBars = !darkTheme
+    }
   }
 }
 
@@ -66,8 +110,7 @@ class MainActivity : ComponentActivity() {
  * a la pantalla principal. Així l'estat del ViewModel és l'única font de veritat.
  */
 @Composable
-private fun ExtraTimersApp(viewModel: TimersViewModel) {
-  val state by viewModel.uiState.collectAsStateWithLifecycle()
+private fun ExtraTimersApp(viewModel: TimersViewModel, state: TimersUiState) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val snackbarHostState = remember { SnackbarHostState() }
@@ -145,6 +188,7 @@ private fun ExtraTimersApp(viewModel: TimersViewModel) {
           onEndDay = viewModel::endDay,
           onResetDay = viewModel::resetDay,
           onFieldCountChange = viewModel::setFieldCount,
+          onThemeModeChange = viewModel::setThemeMode,
           modifier = Modifier.padding(padding),
         )
       }

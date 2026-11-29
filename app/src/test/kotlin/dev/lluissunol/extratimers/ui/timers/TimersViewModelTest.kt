@@ -5,6 +5,7 @@ import dev.lluissunol.extratimers.data.TimersRepository
 import dev.lluissunol.extratimers.data.TimersSnapshot
 import dev.lluissunol.extratimers.domain.FakeClock
 import dev.lluissunol.extratimers.domain.FieldTimer
+import dev.lluissunol.extratimers.domain.ThemeMode
 import dev.lluissunol.extratimers.domain.Tournament
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -148,6 +149,35 @@ class TimersViewModelTest {
   }
 
   @Test
+  fun senseTemaDesat_elTemaEsSistema() {
+    assertEquals(ThemeMode.SISTEMA, viewModel.uiState.value.themeMode)
+  }
+
+  @Test
+  fun init_restauraElTemaDesat() {
+    val restored = TimersViewModel(FakeTimersRepository(storedThemeMode = ThemeMode.FOSC), clock)
+
+    assertEquals(ThemeMode.FOSC, restored.uiState.value.themeMode)
+  }
+
+  /** Canviar el tema el desa (sobreviu a la mort del procés) sense tocar la jornada. */
+  @Test
+  fun setThemeMode_desaElTema_iNoTocaLaJornada() {
+    val repository = FakeTimersRepository()
+    val viewModel = TimersViewModel(repository, clock)
+
+    viewModel.setThemeMode(ThemeMode.CLAR)
+
+    assertEquals(ThemeMode.CLAR, viewModel.uiState.value.themeMode)
+    assertEquals(listOf(ThemeMode.CLAR), repository.savedThemeModes)
+    assertTrue(repository.saved.isEmpty())
+
+    // Mateix tema dues vegades: no es reescriu res.
+    viewModel.setThemeMode(ThemeMode.CLAR)
+    assertEquals(listOf(ThemeMode.CLAR), repository.savedThemeModes)
+  }
+
+  @Test
   fun acknowledgeRebootReset_amagaLAvis() {
     val restored =
       TimersViewModel(
@@ -164,13 +194,22 @@ class TimersViewModelTest {
 }
 
 private class FakeTimersRepository(
-  private val result: RestoreResult = RestoreResult(TimersSnapshot.empty(), resetAfterReboot = false)
+  private val result: RestoreResult = RestoreResult(TimersSnapshot.empty(), resetAfterReboot = false),
+  private var storedThemeMode: ThemeMode = ThemeMode.DEFAULT,
 ) : TimersRepository {
   val saved = mutableListOf<Tournament>()
+  val savedThemeModes = mutableListOf<ThemeMode>()
 
   override fun load(): RestoreResult = result
 
   override fun save(tournament: Tournament) {
     saved += tournament
+  }
+
+  override fun loadThemeMode(): ThemeMode = storedThemeMode
+
+  override fun saveThemeMode(mode: ThemeMode) {
+    storedThemeMode = mode
+    savedThemeModes += mode
   }
 }

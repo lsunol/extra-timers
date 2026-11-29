@@ -10,6 +10,7 @@ import dev.lluissunol.extratimers.data.SharedPreferencesTimersRepository
 import dev.lluissunol.extratimers.data.TimersRepository
 import dev.lluissunol.extratimers.domain.Clock
 import dev.lluissunol.extratimers.domain.FieldTimer
+import dev.lluissunol.extratimers.domain.ThemeMode
 import dev.lluissunol.extratimers.domain.Tournament
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +23,8 @@ data class TimersUiState(
   val selectedField: Int = 0,
   /** Cert si l'estat s'ha posat a zero perquè el dispositiu s'ha reiniciat. */
   val resetAfterReboot: Boolean = false,
+  /** Tema triat a la configuració (Sistema / Clar / Fosc). */
+  val themeMode: ThemeMode = ThemeMode.DEFAULT,
 ) {
   /** Nombre de camps del torneig (D-02). */
   val fieldCount: Int
@@ -51,6 +54,7 @@ class TimersViewModel(
         tournament = restored.snapshot.toTournament(),
         selectedField = 0,
         resetAfterReboot = restored.resetAfterReboot,
+        themeMode = repository.loadThemeMode(),
       )
     )
 
@@ -121,6 +125,19 @@ class TimersViewModel(
         selectedField = state.selectedField.coerceIn(0, tournament.fieldCount - 1),
       )
     }
+  }
+
+  /**
+   * Canvia el tema (Sistema / Clar / Fosc) i el desa a les preferències.
+   *
+   * No passa per [mutate] a propòsit: una preferència no forma part de la jornada, així que no es
+   * torna a desar l'estat dels temps.
+   */
+  fun setThemeMode(mode: ThemeMode) {
+    val current = _uiState.value
+    if (current.themeMode == mode) return
+    _uiState.value = current.copy(themeMode = mode)
+    repository.saveThemeMode(mode)
   }
 
   /** Amaga l'avís de reinici del dispositiu un cop mostrat. */

@@ -23,7 +23,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.assertIsSelected
 import dev.lluissunol.extratimers.domain.FieldTimer
+import dev.lluissunol.extratimers.domain.ThemeMode
 import dev.lluissunol.extratimers.domain.Tournament
 import dev.lluissunol.extratimers.ui.theme.ExtraTimersTheme
 import org.junit.Rule
@@ -202,6 +204,46 @@ class MainScreenTest {
     composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(2)
   }
 
+  /**
+   * La configuració inclou el tema: tres opcions visibles, la vigent marcada, i només s'aplica en
+   * confirmar amb «Desa» (com el nombre de camps).
+   */
+  @Test
+  fun laConfiguracioTeLesTresOpcionsDeTema() {
+    mostraPantalla(List(3) { FieldTimer() })
+    composeTestRule.onNodeWithContentDescription("Configuració").performClick()
+
+    composeTestRule.onNodeWithText("Tema").assertExists()
+    composeTestRule.onNodeWithText("Sistema").assertExists()
+    composeTestRule.onNodeWithText("Clar").assertExists()
+    composeTestRule.onNodeWithText("Fosc").assertExists()
+    // Per defecte mana el sistema.
+    composeTestRule.onNodeWithText("Sistema").assertIsSelected()
+  }
+
+  @Test
+  fun triarFosc_iDesar_hoDeixaAlEstat() {
+    mostraPantalla(List(3) { FieldTimer() })
+    composeTestRule.onNodeWithContentDescription("Configuració").performClick()
+
+    composeTestRule.onNodeWithText("Fosc").performClick()
+    composeTestRule.onNodeWithText("Desa").performClick()
+    composeTestRule.onNodeWithContentDescription("Configuració").performClick()
+    composeTestRule.onNodeWithText("Fosc").assertIsSelected()
+  }
+
+  @Test
+  fun triarUnTema_iCancelar_noElCanvien() {
+    mostraPantalla(List(3) { FieldTimer() })
+    composeTestRule.onNodeWithContentDescription("Configuració").performClick()
+
+    composeTestRule.onNodeWithText("Clar").performClick()
+    composeTestRule.onNodeWithText("Cancel·la").performClick()
+    composeTestRule.onNodeWithContentDescription("Configuració").performClick()
+
+    composeTestRule.onNodeWithText("Sistema").assertIsSelected()
+  }
+
   private fun mostraPantalla(
     fields: List<FieldTimer>,
     size: Pair<Dp, Dp>? = null,
@@ -243,6 +285,7 @@ class MainScreenTest {
       onEndDay = { state = state.copy(tournament = state.tournament.endDay(0L)) },
       onResetDay = { state = state.copy(tournament = state.tournament.resetDay()) },
       onFieldCountChange = { state = state.copy(tournament = state.tournament.withFieldCount(it)) },
+      onThemeModeChange = { state = state.copy(themeMode = it) },
     )
   }
 }

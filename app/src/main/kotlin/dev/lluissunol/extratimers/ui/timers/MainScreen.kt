@@ -1,6 +1,7 @@
 package dev.lluissunol.extratimers.ui.timers
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lluissunol.extratimers.R
 import dev.lluissunol.extratimers.domain.FieldTimer
+import dev.lluissunol.extratimers.domain.ThemeMode
 import dev.lluissunol.extratimers.domain.Tournament
 import dev.lluissunol.extratimers.domain.formatElapsed
 
@@ -93,6 +98,7 @@ fun MainScreen(
   onEndDay: () -> Unit,
   onResetDay: () -> Unit,
   onFieldCountChange: (Int) -> Unit,
+  onThemeModeChange: (ThemeMode) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val now = rememberTickerNow(active = state.tournament.fields.any { it.isRunning })
@@ -106,6 +112,7 @@ fun MainScreen(
     onEndDay = onEndDay,
     onResetDay = onResetDay,
     onFieldCountChange = onFieldCountChange,
+    onThemeModeChange = onThemeModeChange,
     modifier = modifier,
   )
 }
@@ -133,6 +140,7 @@ internal fun MainContent(
   onEndDay: () -> Unit,
   onResetDay: () -> Unit,
   onFieldCountChange: (Int) -> Unit,
+  onThemeModeChange: (ThemeMode) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   var showEndDialog by rememberSaveable { mutableStateOf(false) }
@@ -277,10 +285,12 @@ internal fun MainContent(
   if (showSettingsDialog) {
     SettingsDialog(
       fieldCount = tournament.fieldCount,
+      themeMode = state.themeMode,
       onDismiss = { showSettingsDialog = false },
-      onConfirm = { count ->
+      onConfirm = { count, themeMode ->
         showSettingsDialog = false
         onFieldCountChange(count)
+        onThemeModeChange(themeMode)
       },
     )
   }
@@ -729,25 +739,30 @@ private fun EndOfDayButton(
 }
 
 /**
- * Configuració (de moment només el nombre de camps, 1..12, D-02). S'obre amb la roda dentada de la
- * capçalera.
+ * Configuració: nombre de camps (1..12, D-02) i tema (Sistema / Clar / Fosc). S'obre amb la roda
+ * dentada de la capçalera.
  *
  * El nombre es tria amb dos botons grans (48 dp) menys/plus i el valor al mig: amb el guant i el sol
- * de l'organitzador, prémer un botó gran és més segur que arrossegar un `Slider`. L'estat és local
- * ([selected]) i només s'aplica en confirmar amb «Desa».
+ * de l'organitzador, prémer un botó gran és més segur que arrossegar un `Slider`. El tema són tres
+ * files seleccionables de 48 dp amb el nom sencer, no un commutador: «Sistema» no és el contrari de
+ * res i s'ha de poder llegir què hi ha triat sense obrir res més. L'estat és local ([selected] i
+ * [selectedTheme]) i només s'aplica en confirmar amb «Desa».
  */
 @Composable
 private fun SettingsDialog(
   fieldCount: Int,
+  themeMode: ThemeMode,
   onDismiss: () -> Unit,
-  onConfirm: (Int) -> Unit,
+  onConfirm: (Int, ThemeMode) -> Unit,
 ) {
   var selected by remember { mutableIntStateOf(fieldCount) }
+  var selectedTheme by remember { mutableStateOf(themeMode) }
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(stringResource(R.string.settings_title)) },
     text = {
-      Column {
+      // Amb font gran o pantalla baixa el diàleg pot no cabre: fa scroll ell mateix.
+      Column(Modifier.verticalScroll(rememberScrollState())) {
         Text(
           text = stringResource(R.string.field_count_label),
           style = MaterialTheme.typography.bodyMedium,
@@ -779,10 +794,26 @@ private fun SettingsDialog(
             onClick = { selected++ },
           )
         }
+        Spacer(Modifier.height(20.dp))
+        Text(
+          text = stringResource(R.string.theme_label),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(4.dp))
+        Column(Modifier.selectableGroup()) {
+          ThemeMode.entries.forEach { mode ->
+            ThemeOptionRow(
+              label = stringResource(mode.labelRes()),
+              selected = mode == selectedTheme,
+              onSelect = { selectedTheme = mode },
+            )
+          }
+        }
       }
     },
     confirmButton = {
-      TextButton(onClick = { onConfirm(selected) }) {
+      TextButton(onClick = { onConfirm(selected, selectedTheme) }) {
         Text(stringResource(R.string.save))
       }
     },
@@ -793,6 +824,41 @@ private fun SettingsDialog(
     },
   )
 }
+
+/**
+ * Fila seleccionable d'una opció de tema: tota la fila és l'objectiu (48 dp d'alçada mínima), no
+ * només el cercle del `RadioButton`. Així es pot triar amb el guant i amb pressa.
+ */
+@Composable
+private fun ThemeOptionRow(label: String, selected: Boolean, onSelect: () -> Unit) {
+  Row(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .heightIn(min = 48.dp)
+        .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+        .padding(horizontal = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    RadioButton(selected = selected, onClick = null)
+    Spacer(Modifier.width(12.dp))
+    Text(
+      text = label,
+      style = MaterialTheme.typography.bodyLarge,
+      color = MaterialTheme.colorScheme.onSurface,
+      maxLines = 1,
+    )
+  }
+}
+
+/** Text de cada opció de tema (D-07: català). */
+@StringRes
+private fun ThemeMode.labelRes(): Int =
+  when (this) {
+    ThemeMode.SISTEMA -> R.string.theme_system
+    ThemeMode.CLAR -> R.string.theme_light
+    ThemeMode.FOSC -> R.string.theme_dark
+  }
 
 /**
  * Botó gran (48 dp) de menys/plus del diàleg de configuració.

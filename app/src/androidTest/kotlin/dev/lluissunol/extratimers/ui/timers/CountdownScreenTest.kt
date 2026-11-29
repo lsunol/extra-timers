@@ -214,6 +214,7 @@ class CountdownScreenTest {
         onFieldCountChange = {
           onState(state.copy(tournament = state.tournament.withFieldCount(it)))
         },
+        onThemeModeChange = { onState(state.copy(themeMode = it)) },
       )
     }
   }

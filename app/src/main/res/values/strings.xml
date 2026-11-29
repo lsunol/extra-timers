@@ -7,6 +7,10 @@
     <string name="field_count_label">Nombre de camps</string>
     <string name="field_count_decrease">Menys camps</string>
     <string name="field_count_increase">Més camps</string>
+    <string name="theme_label">Tema</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_light">Clar</string>
+    <string name="theme_dark">Fosc</string>
 
     <!-- Camps i estats -->
     <string name="camp">Camp %1$d</string>

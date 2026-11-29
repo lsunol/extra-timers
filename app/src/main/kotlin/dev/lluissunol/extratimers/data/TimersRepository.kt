@@ -4,6 +4,7 @@ import android.content.Context
 import android.provider.Settings
 import dev.lluissunol.extratimers.domain.Countdown
 import dev.lluissunol.extratimers.domain.FieldTimer
+import dev.lluissunol.extratimers.domain.ThemeMode
 import dev.lluissunol.extratimers.domain.Tournament
 
 /**
@@ -66,13 +67,19 @@ data class TimersSnapshot(
 /** Resultat de carregar l'estat desat. */
 data class RestoreResult(val snapshot: TimersSnapshot, val resetAfterReboot: Boolean)
 
-/** Persistència de l'estat de la jornada. */
+/** Persistència de l'estat de la jornada i de les preferències. */
 interface TimersRepository {
   /** Carrega l'estat desat, o una jornada a zero si encara no n'hi ha. */
   fun load(): RestoreResult
 
   /** Desa l'estat actual. Petit i poc freqüent: pot ser síncron. */
   fun save(tournament: Tournament)
+
+  /** Tema triat, o [ThemeMode.DEFAULT] si encara no s'ha desat mai. */
+  fun loadThemeMode(): ThemeMode
+
+  /** Desa el tema triat. És independent de la jornada: el reinici de dispositiu no l'esborra. */
+  fun saveThemeMode(mode: ThemeMode)
 }
 
 /**
@@ -115,6 +122,14 @@ class SharedPreferencesTimersRepository(
       .commit()
   }
 
+  override fun loadThemeMode(): ThemeMode =
+    ThemeMode.fromStorage(preferences.getString(KEY_THEME_MODE, null))
+
+  override fun saveThemeMode(mode: ThemeMode) {
+    if (preferences.getString(KEY_THEME_MODE, null) == mode.storageValue) return
+    preferences.edit().putString(KEY_THEME_MODE, mode.storageValue).commit()
+  }
+
   /** Estat desat, o `null` si encara no n'hi ha o si el text no és vàlid (vegeu [TimersCodec]). */
   private fun readSnapshot(): TimersSnapshot? {
     val raw = preferences.getString(KEY_STATE, null) ?: return null
@@ -126,6 +141,10 @@ class SharedPreferencesTimersRepository(
     // Clau nova: el format anterior (JSON) no és compatible i el codec el descartaria igualment.
     const val KEY_STATE = "state"
     const val LEGACY_KEY_STATE = "state_json"
+
+    // Clau pròpia (no dins del codec): el tema no és jornada, així que sobreviu al reinici del
+    // dispositiu que posa els temps a zero i no cal canviar la versió del format desat.
+    const val KEY_THEME_MODE = "theme_mode"
 
     fun readBootCount(context: Context): Int =
       Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, TimersSnapshot.NO_BOOT_COUNT)

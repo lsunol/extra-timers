@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.lluissunol.extratimers.domain.Countdown
 import dev.lluissunol.extratimers.domain.FieldTimer
+import dev.lluissunol.extratimers.domain.ThemeMode
 import dev.lluissunol.extratimers.domain.Tournament
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,6 +67,31 @@ class SharedPreferencesTimersRepositoryTest {
     assertTrue(loaded.resetAfterReboot)
     assertEquals(4, loaded.snapshot.toTournament().fieldCount)
     assertTrue(loaded.snapshot.toTournament().fields.all { it == FieldTimer() })
+  }
+
+  /** El tema viu a la mateixa `SharedPreferences` però en una clau pròpia: es llegeix al moment. */
+  @Test
+  fun saveThemeModeILoadThemeMode_sonPersistents() {
+    // Sense res desat: mana el sistema.
+    assertEquals(ThemeMode.SISTEMA, repository().loadThemeMode())
+
+    repository().saveThemeMode(ThemeMode.FOSC)
+
+    // Una instància nova (com un procés nou) el torna a llegir.
+    assertEquals(ThemeMode.FOSC, repository().loadThemeMode())
+  }
+
+  /** El reinici del dispositiu posa els temps a zero però no toca el tema (és configuració). */
+  @Test
+  fun elTemaSobrevii_alReiniciDelDispositiu() {
+    repository(bootCount = 5)
+      .save(Tournament(fields = List(3) { FieldTimer(accumulatedMs = 1_000L) }, countdowns = List(3) { null }))
+    repository().saveThemeMode(ThemeMode.CLAR)
+
+    val loaded = repository(bootCount = 6).load()
+
+    assertTrue(loaded.resetAfterReboot)
+    assertEquals(ThemeMode.CLAR, repository(bootCount = 6).loadThemeMode())
   }
 
   @Test

@@ -3,8 +3,9 @@
 Context: un sol organitzador (D-01), dempeus, amb pressa, amb una mà, sovint a ple sol.
 Totes les xifres de temps: tabulars (sense salts d'amplada), `mm:ss` (o `h:mm:ss` si ≥1 h).
 Una sola Activity, Material 3, tema actual del projecte (`ui/theme/`: paleta fixa,
-`dynamicColor=false`, clar/fosc segons sistema). No afegir colors ni tipografies noves
-de moment: completar `Type.kt` només amb els estils d'aquesta spec.
+`dynamicColor=false`, clar/fosc segons sistema o forçat per l'organitzador a la configuració).
+No afegir colors ni tipografies noves de moment: completar `Type.kt` només amb els estils
+d'aquesta spec.
 
 ## Principis globals
 
@@ -47,12 +48,19 @@ Jerarquia vertical (columna, `padding` 16 dp, `safeDrawing`):
    (encara que el temps sigui `00:00`, atenuat `onSurfaceVariant`, sense marcador). Ordre sempre per
    número de camp; la fila del camp seleccionat es destaca amb `surfaceContainerHigh`. Tocar una fila
    selecciona aquell camp (mateix efecte que fletxes).
-4. Configuració (roda dentada): `AlertDialog` amb títol «Configuració», etiqueta «Nombre de camps»
-   i una fila amb dos botons grans **−** / **+** (`FilledTonalIconButton` 48×48 dp; `contentDescription`
-   «Menys camps» / «Més camps») i el valor en plural («N camps») al mig. El − es desactiva a 1 i el
-   + a 12 (D-02, 1..12) [Cancel·la / Desa]. L'estat és local: només s'aplica en confirmar amb «Desa».
-   De moment només conté el nombre de camps. Prèmer botons grans és més segur amb una mà i guant que
-   arrossegar una barra.
+4. Configuració (roda dentada): `AlertDialog` amb títol «Configuració» (el contingut fa scroll si no
+   hi cap amb font gran). Dues seccions, en aquest ordre:
+   1. **Nombre de camps**: etiqueta «Nombre de camps» i una fila amb dos botons grans **−** / **+**
+      (`FilledTonalIconButton` 48×48 dp; `contentDescription` «Menys camps» / «Més camps») i el valor
+      en plural («N camps») al mig. El − es desactiva a 1 i el + a 12 (D-02, 1..12).
+   2. **Tema**: etiqueta «Tema» i tres files seleccionables (`selectableGroup` + `RadioButton`),
+      «Sistema» / «Clar» / «Fosc», 48 dp d'alçada mínima cadascuna i **tota la fila** com a objectiu
+      (no només el cercle). «Sistema» és el valor per defecte i el que segueix el tema del telèfon;
+      «Clar» i «Fosc» el forcen. Són opcions i no un commutador perquè «Sistema» no és el contrari de
+      res i el triat s'ha de poder llegir sense obrir res més.
+   [Cancel·la / Desa] al peu. L'estat és local: **res** no s'aplica fins a confirmar amb «Desa», i
+   «Cancel·la» descarta els dos canvis alhora. Prèmer botons grans és més segur amb una mà i guant
+   que arrossegar una barra.
 5. Peu fix: botó `Final de jornada` (`FilledTonalButton` o `OutlinedButton` amb `error`? No:
    `primaryContainer`/`onPrimaryContainer`), amplada completa, 56 dp, icona bandera 24 dp,
    text 18 sp. Deshabilitat (`onSurface` 38 % sobre `surfaceContainerHighest`) si cap camp >0.
@@ -102,6 +110,15 @@ Claris: `surface` fons, `onSurface` text, `primary` acció. Fosc: mateixos rols 
 números sempre en `onSurface`/`onPrimary` (mai `onSurfaceVariant` a l'hero ni a les files amb
 temps); botons amb fons sòlid, no transparents. Provar amb brillo al 50 %.
 
+**Tema forçat i barres del sistema.** El tema efectiu el resol una sola funció pura
+(`ThemeMode.isDark(systemInDarkTheme)`): `Sistema` → el del telèfon, `Clar` → sempre clar, `Fosc` →
+sempre fosc. Com que `enableEdgeToEdge()` decideix la iconografia de les barres d'estat i navegació
+quan es crea l'Activity i a partir del tema **del sistema**, amb un tema forçat cal repetir-ho a mà:
+`WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme` (i
+`isAppearanceLightNavigationBars`) dins d'un `SideEffect` a l'arrel Compose. Si no, amb «Fosc» i el
+sistema en clar les icones de la barra d'estat quedarien fosques sobre fons fosc (invisibles), i a
+l'inrevés amb «Clar» i el sistema en fosc.
+
 ## Icona
 
 Identitat «A · Añadido» (detall a `docs/design/app-icon.md`): launcher adaptatiu amb
@@ -117,6 +134,7 @@ mateixa identitat.
 - `settings`: «Configuració» (`contentDescription` de la roda dentada) · `settings_title`:
   «Configuració» (títol del diàleg) · `field_count_label`: «Nombre de camps» ·
   `field_count_decrease`: «Menys camps» · `field_count_increase`: «Més camps»
+- `theme_label`: «Tema» · `theme_system`: «Sistema» · `theme_light`: «Clar» · `theme_dark`: «Fosc»
 - `status_finished`: «Acabat» (a les files del compte enrere; no hi ha «Aturat»/«Corrent»)
 - `start`: «Inicia» · `pause`: «Atura» · `previous_camp`: «Camp anterior» · `next_camp`: «Camp següent»
 - `end_of_day`: «Final de jornada» · `reset_day`: «Reinicia jornada» (només `contentDescription`
