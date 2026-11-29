@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "skills": {
+    "android-cli": {
+      "source": "android/skills",
+      "sourceType": "github",
+      "skillPath": "devtools/android-cli/SKILL.md",
+      "computedHash": "790106a5d74eec3b1ae698acda80fb7852902f021253efe5e3295708fa3e45a7"
+    },
+    "compose-state-and-effects": {
+      "source": "chrisbanes/skills",
+      "sourceType": "github",
+      "skillPath": "skills/compose-state-and-effects/SKILL.md",
+      "computedHash": "0843a55320c318eec6dbe70b40a4ddb24dc82cd59643cd0d8209da6be228717f"
+    },
+    "kotlin-concurrency-and-flow": {
+      "source": "chrisbanes/skills",
+      "sourceType": "github",
+      "skillPath": "skills/kotlin-concurrency-and-flow/SKILL.md",
+      "computedHash": "e642242c30b0edf28baaa9b4337fe80a31a5d3b5b92ada26760aa83a75ef7a94"
+    },
+    "ui-ux-pro-max": {
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
+      "computedHash": "2856171352893bfde8140b40f067832e2e85f214216d6548cddb99f7a45c0f8a"
+    }
+  }
+}

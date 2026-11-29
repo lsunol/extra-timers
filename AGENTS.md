@@ -1,0 +1,103 @@
+# AGENTS.md — Extra Timers
+
+Font única d'instruccions per a qualsevol agent (pi, opencode, Claude Code, Copilot).
+`CLAUDE.md` només hi remet. Instruccions globals de l'usuari: `~/AGENTS.md`.
+
+## Què és
+
+App Android per a l'**organitzador d'un torneig de futbol botons** (un sol usuari). Els partits
+d'una jornada comencen i acaben alhora (temps corregut). Quan l'organitzador atura un partit per
+resoldre un dubte, cronometra aquell temps perdut al camp corresponent. En sonar el xiulet final
+de la jornada, un sol botó engega el **compte enrere** de tots els camps amb temps acumulat, i
+l'organitzador va de camp en camp a xiular el final.
+
+**Keep it simple:** una eina, sense floritures, que aprofiti la pantalla i sigui estètica.
+
+## Decisions del producte (vinculants; cita-les per ID)
+
+- **D-01** Un sol usuari, sense comptes, xarxa ni backend.
+- **D-02** Torneig = nombre fix de camps (Camp 1…N, nom opcional). Cada jornada es posa a zero.
+- **D-03** Pantalla principal: indicador gran del camp actual + fletxes per navegar entre camps +
+  botó play/pausa que engega o continua el cronòmetre de temps extra d'aquell camp. Cada aturada
+  és un engegar/aturar; un camp pot acumular diverses aturades. **Sense ajust manual** (de moment).
+- **D-04** Un sol botó de final de jornada engega alhora tots els comptes enrere dels camps amb
+  temps > 0. Llista ordenada pel que **acaba abans** (primer a dalt), amb el número de camp molt
+  visible.
+- **D-05** Durant el compte enrere la pantalla no s'apaga sola; si l'usuari l'apaga, tot continua
+  corrent i **sona un xiulet** quan cada camp arriba a zero (servei en primer pla + alarmes exactes).
+- **D-06** Sense historial ni exportació.
+- **D-07** UI en català. APK instal·lat a mà (sense Play Store), signat amb el keystore
+  compartit `dev.lluissunol` (skill `lluissunol-apk-signing`); `applicationId dev.lluissunol.extratimers`.
+
+Pendents de confirmar amb l'usuari abans d'implementar-los (pregunta, no suposis):
+- Què passa si un cronòmetre de camp està en marxa quan es prem el final de jornada (proposta: s'atura i compta).
+- Volum del xiulet: `USAGE_ALARM` (sona encara que el mòbil estigui en silenci) — proposta per defecte.
+
+## Stack i convencions
+
+- Kotlin + Jetpack Compose + Material 3, una sola Activity, un mòdul `:app`. Projecte creat amb
+  `android create empty-activity` (skill `android-cli`) o plantilla equivalent; AGP/Gradle actuals.
+- `targetSdk` el més recent instal·lat; `minSdk 29` (provisional).
+- Estat: ViewModel + `StateFlow`; persistència petita amb DataStore/SharedPreferences. **No** Room,
+  Hilt/Koin, WorkManager, Firebase, analítica ni navegació complexa.
+- Temps: skill `android-reliable-timers` (marques de temps `elapsedRealtime`, model pur amb
+  rellotge injectable i tests JUnit, un sol ticker per pantalla).
+- Textos a `res/values/strings.xml` (català).
+- Validació: `./gradlew :app:testDebugUnitTest` i `:app:assembleDebug`. Emulador: AVD `opentv36`
+  (Pixel 6, API 36) — veure l'agent `android-qa`.
+- **Mai** matar processos per nom (`node.exe`…): el harness és Node. Només per PID.
+
+## Pressupost i models (requisit del projecte)
+
+Límit: **≤ 10 € a OpenRouter** per a tot el projecte (~100 M tokens previstos). A
+arbitratge-mobile la sortida va ser < 1 % dels tokens: el cost el marca l'**entrada** i, sobretot,
+el preu de **lectura de memòria cau** (cache read). Per això:
+
+| Ús | Model | Proveïdor / qui paga | Per què |
+|---|---|---|---|
+| **Orquestrador** (sessió principal) | `deepseek/deepseek-v4.1-flash-1017` · medium | OpenRouter | Cache read 0,003 $/M, entrada 0,15, sortida 0,6: ~2,5–5 $ per 100 M tokens. AA 32 |
+| `android-developer`, `android-qa`, builtins (`scout`, `worker`…) | el mateix | OpenRouter | Mateix motiu |
+| `reviewer` | `gpt-6.1-terra` · high | GitHub Copilot (crèdits del pla) | Família diferent, AA 51; no gasta del pressupost d'OpenRouter |
+| `ui-designer` | `claude-sonnet-5.5` · medium | GitHub Copilot (crèdits del pla) | Millor Design Arena (UI / Android) |
+| `oracle` | `claude-opus-5-5` · high | Subscripció Claude | Molt excepcional |
+
+Regles d'estalvi per a l'orquestrador:
+- Feina petita: fes-la tu mateix; delega quan aïllar context compensi (QA, revisió, disseny).
+- Sessió nova per funcionalitat; no enganxis logs ni fitxers sencers; llegeix amb `offset/limit`.
+- DeepSeek dobla preu entre setmana 01–04 i 06–10 UTC (02–05 i 07–11 h a Espanya a l'hivern).
+- **Prohibit** com a orquestrador o treballador: models amb sortida cara o sense descompte de
+  memòria cau (ex. `glm-5.3`: cache read ≈ preu d'entrada → ~8 $/100 M; `kimi-k3.1-pro`,
+  `deepseek-v4-pro`, `gpt-6.1-terra` o Opus via OpenRouter).
+- Si encallat: una passada de `reviewer`; si continua, `oracle` (avisa l'usuari abans).
+- Seguiment: `node ~/.agents/ai-build/skills/ai-build-tracking/scripts/tracker.mjs status`.
+
+## Flota d'agents
+
+Originals a `.agents/agents/*.md`. **No editis les còpies** de cada harness: edita l'original i
+executa `node scripts/sync-agents.mjs` (genera `.pi/agents/`, `.opencode/agent/`,
+`.claude/agents/`, `.github/agents/`).
+
+| Agent | Model | Rol |
+|---|---|---|
+| `android-developer` | deepseek-v4.1-flash-1017 · medium | Implementa codi, tests i build |
+| `android-qa` | deepseek-v4.1-flash-1017 · low | Emulador: fluxos, captures, pantalla apagada/Doze/mort de procés; no edita |
+| `ui-designer` | Copilot claude-sonnet-5.5 · medium | Especificacions i revisió visual a `docs/design/`; no implementa |
+| `reviewer` | Copilot gpt-6.1-terra · high | Revisió de codi i lògica de temps; no edita |
+| `oracle` | Claude opus-5-5 · high | Segona opinió excepcional |
+
+Builtins de pi (`scout`, `researcher`, `worker`, `delegate`…) → DeepSeek via `.pi/settings.json`.
+
+Flux recomanat per funcionalitat: (pantalla nova → `ui-designer`) → `android-developer` →
+`android-qa` → `reviewer` → commit.
+
+## Skills
+
+Projecte (`.agents/skills/`, `skills-lock.json`): `compose-state-and-effects`,
+`kotlin-concurrency-and-flow` (chrisbanes/skills), `android-cli` (android/skills, Google),
+`ui-ux-pro-max`. Globals (`~/.agents/skills/`): `android-reliable-timers` (pròpia),
+`mobile-android-design`, `edge-to-edge`, `compose-ui-testing-patterns`, `testing-setup`,
+`lluissunol-apk-signing`, `agp-9-upgrade`. Restaurar les de projecte: `npx skills experimental_install`.
+
+## Seguiment del projecte
+
+`ai-build-tracking` actiu (slug `extra-timers`). El tancament del MVP el decideix l'usuari.

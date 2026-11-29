@@ -1,0 +1,17 @@
+# Android / Gradle
+.gradle/
+.kotlin/
+build/
+*/build/
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+keystore.properties
+captures/
+.idea/
+*.iml
+.DS_Store
+# Agents
+.pi/sessions/

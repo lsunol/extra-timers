@@ -1,0 +1,36 @@
+{
+  "defaultProvider": "openrouter",
+  "defaultModel": "deepseek/deepseek-v4.1-flash-1017",
+  "defaultThinkingLevel": "medium",
+  "subagents": {
+    "defaultModel": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+    "defaultThinking": "low",
+    "maxThinking": "high",
+    "agentExcludeDirs": [
+      "../.agents/skills",
+      "../.agents/agents"
+    ],
+    "agentOverrides": {
+      "scout": {
+        "model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+        "thinking": "low"
+      },
+      "researcher": {
+        "model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+        "thinking": "medium"
+      },
+      "worker": {
+        "model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+        "thinking": "medium"
+      },
+      "delegate": {
+        "model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+        "thinking": "low"
+      },
+      "evidence-auditor": {
+        "model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+        "thinking": "low"
+      }
+    }
+  }
+}
