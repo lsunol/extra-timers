@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Primer pla del launcher: el mateix cronòmetre d'`ic_timer.xml`, escalat dins de la zona segura
-  de la icona adaptativa (66 dp de diàmetre centrada en 108x108).
-  TBD: icona definitiva (aquesta és provisional; el fons és `ic_launcher_background.xml`).
+  Primer pla de la icona adaptativa: cronòmetre amb l'agulla apuntant al «+» (el temps que
+  s'afegeix al partit), concepte A · Añadido de «A · Añadido-html.zip».
+  Accent #3B82F6 (esfera i corona) i tinta #F8FAFD (agulla i creu), sobre el navy del fons.
+  El grup s'escala al 93,75 % al voltant del centre perquè tot capiga dins la zona segura.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -10,35 +11,33 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:pivotX="12"
-        android:pivotY="12"
-        android:scaleX="2.4"
-        android:scaleY="2.4"
-        android:translateX="42"
-        android:translateY="42">
-        <!-- Corona (botó superior) -->
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.9375"
+        android:scaleY="0.9375">
+        <!-- Esfera (arc obert a la dreta, on hi ha la creu) -->
         <path
-            android:pathData="M9,2.75h6"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="2"
-            android:strokeLineCap="round" />
-        <!-- Tija entre la corona i l'esfera -->
+            android:pathData="M46.56,49.31A28.42,28.42 0 1,0 63.54,66.3"
+            android:strokeColor="#3B82F6"
+            android:strokeWidth="10.66"
+            android:strokeLineJoin="round" />
+        <!-- Corona superior -->
         <path
-            android:pathData="M12,4.75v1.75"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="2"
-            android:strokeLineCap="round" />
-        <!-- Esfera -->
+            android:pathData="M26.18,34.58H47.49"
+            android:strokeColor="#3B82F6"
+            android:strokeWidth="10.66"
+            android:strokeLineJoin="round" />
+        <!-- Agulla -->
         <path
-            android:pathData="M12,6.5a8,8 0 1,0 0.01,0z"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="2" />
-        <!-- Agulles -->
+            android:pathData="M33.52,79.33L51.04,61.81"
+            android:strokeColor="#F8FAFD"
+            android:strokeWidth="10.66"
+            android:strokeLineJoin="round" />
+        <!-- Creu del «+» -->
         <path
-            android:pathData="M12,10.5v4.5h4"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="2"
-            android:strokeLineCap="round"
+            android:pathData="M68.8,28.66V54.7M55.78,41.68H81.82"
+            android:strokeColor="#F8FAFD"
+            android:strokeWidth="10.66"
             android:strokeLineJoin="round" />
     </group>
 </vector>

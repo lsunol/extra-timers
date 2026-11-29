@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -76,6 +77,75 @@ class MainScreenTest {
     composeTestRule.onNodeWithText("Nombre de camps").assertExists()
     composeTestRule.onNodeWithText("6 camps").assertExists()
     composeTestRule.onNodeWithText("Desa").assertExists()
+  }
+
+  /**
+   * El nombre de camps es tria amb − / + (48 dp), no amb un `Slider`: el valor al mig canvia i
+   * només s'aplica en confirmar amb «Desa». El − s'atura a 1 i el + a 12.
+   */
+  @Test
+  fun laConfiguracioCanviaElNombreDeCampsAmbMenysIMes() {
+    mostraPantalla(List(6) { FieldTimer() })
+    composeTestRule.onNodeWithContentDescription("Configuració").performClick()
+
+    composeTestRule.onNodeWithContentDescription("Més camps").performClick()
+    composeTestRule.onNodeWithText("7 camps").assertExists()
+    composeTestRule.onNodeWithContentDescription("Menys camps").performClick()
+    composeTestRule.onNodeWithContentDescription("Menys camps").performClick()
+    composeTestRule.onNodeWithText("5 camps").assertExists()
+
+    // «Desa» aplica el valor: en reobrir, el diàleg arrenca dels camps ja desats.
+    composeTestRule.onNodeWithText("Desa").performClick()
+    composeTestRule.onAllNodesWithText("5 camps").assertCountEquals(0)
+    composeTestRule.onNodeWithContentDescription("Configuració").performClick()
+    composeTestRule.onNodeWithText("5 camps").assertExists()
+
+    // «Cancel·la» no aplica res: es torna a obrir amb els 5 camps vigents.
+    composeTestRule.onNodeWithContentDescription("Més camps").performClick()
+    composeTestRule.onNodeWithText("6 camps").assertExists()
+    composeTestRule.onNodeWithText("Cancel·la").performClick()
+    composeTestRule.onNodeWithContentDescription("Configuració").performClick()
+    composeTestRule.onNodeWithText("5 camps").assertExists()
+  }
+
+  /** Els botons de − / + es desactiven als extrems del rang 1..12. */
+  @Test
+  fun elsBotonsDeConfiguracioEsDesactivenAlMinimIAlMaxim() {
+    mostraPantalla(List(1) { FieldTimer() })
+    composeTestRule.onNodeWithContentDescription("Configuració").performClick()
+    composeTestRule.onNodeWithContentDescription("Menys camps").assertIsNotEnabled()
+    composeTestRule.onNodeWithContentDescription("Més camps").assertIsEnabled()
+
+    repeat(11) { composeTestRule.onNodeWithContentDescription("Més camps").performClick() }
+    composeTestRule.onNodeWithText("12 camps").assertExists()
+    composeTestRule.onNodeWithContentDescription("Més camps").assertIsNotEnabled()
+    composeTestRule.onNodeWithContentDescription("Menys camps").assertIsEnabled()
+  }
+
+  /**
+   * La paperera de la capçalera (a l'esquerra de la roda dentada) només és accionable quan hi ha
+   * alguna cosa a reiniciar; el text «Reinicia jornada» ja no és visible enlloc.
+   */
+  @Test
+  fun laPapereraEstaDesactivadaSenseActivitat() {
+    mostraPantalla(List(3) { FieldTimer() })
+
+    composeTestRule.onNodeWithContentDescription("Reinicia jornada").assertIsNotEnabled()
+    composeTestRule.onAllNodesWithText("Reinicia jornada").assertCountEquals(0)
+  }
+
+  /** Amb un camp amb temps, la paperera s'activa i obre el diàleg de confirmació de reinici. */
+  @Test
+  fun laPapereraSActivaAmbTempsIObreLaConfirmacio() {
+    mostraPantalla(listOf(FieldTimer(accumulatedMs = 30_000L), FieldTimer()))
+
+    composeTestRule.onNodeWithContentDescription("Reinicia jornada").assertIsEnabled().performClick()
+    composeTestRule.onNodeWithText("Reiniciar la jornada?").assertExists()
+
+    composeTestRule.onNodeWithText("Reinicia").performClick()
+    // Jornada a zero: cap temps i la paperera torna a quedar apagada.
+    composeTestRule.onAllNodesWithText("00:30").assertCountEquals(0)
+    composeTestRule.onNodeWithContentDescription("Reinicia jornada").assertIsNotEnabled()
   }
 
   /** L'hero mostra el camp actual i el temps acumulat, amb la llista dels camps amb temps. */

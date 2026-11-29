@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Icona de l'app per a la capçalera: la mateixa identitat que el launcher («A · Añadido»)
+  però amb cantonades arrodonides, perquè es vegi com una icona i no com una forma solta.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#0F1A2B"
+        android:pathData="M26,0H82A26,26 0 0,1 108,26V82A26,26 0 0,1 82,108H26A26,26 0 0,1 0,82V26A26,26 0 0,1 26,0Z" />
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.9375"
+        android:scaleY="0.9375">
+        <path
+            android:pathData="M46.56,49.31A28.42,28.42 0 1,0 63.54,66.3"
+            android:strokeColor="#3B82F6"
+            android:strokeWidth="10.66"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M26.18,34.58H47.49"
+            android:strokeColor="#3B82F6"
+            android:strokeWidth="10.66"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M33.52,79.33L51.04,61.81"
+            android:strokeColor="#F8FAFD"
+            android:strokeWidth="10.66"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M68.8,28.66V54.7M55.78,41.68H81.82"
+            android:strokeColor="#F8FAFD"
+            android:strokeWidth="10.66"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

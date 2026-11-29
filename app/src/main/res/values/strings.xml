@@ -5,6 +5,8 @@
     <string name="settings">Configuració</string>
     <string name="settings_title">Configuració</string>
     <string name="field_count_label">Nombre de camps</string>
+    <string name="field_count_decrease">Menys camps</string>
+    <string name="field_count_increase">Més camps</string>
 
     <!-- Camps i estats -->
     <string name="camp">Camp %1$d</string>

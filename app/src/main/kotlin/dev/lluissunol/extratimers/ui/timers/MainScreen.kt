@@ -31,11 +31,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,6 +54,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -64,7 +66,6 @@ import dev.lluissunol.extratimers.R
 import dev.lluissunol.extratimers.domain.FieldTimer
 import dev.lluissunol.extratimers.domain.Tournament
 import dev.lluissunol.extratimers.domain.formatElapsed
-import kotlin.math.roundToInt
 
 /** Alçada del peu «Final de jornada» (spec de disseny §1) i separació amb la llista. */
 private val END_OF_DAY_HEIGHT = 56.dp
@@ -142,16 +143,18 @@ internal fun MainContent(
   // La llista de baix només mostra els camps amb temporitzador: la jornada comença amb la llista
   // buida i cada camp hi apareix en prémer «Inicia» (encara que el temps encara sigui 00:00).
   val fieldsWithTimer = tournament.fieldsWithTimer(now)
-  val hasActivity = fieldsWithTimer.isNotEmpty()
+  // La paperera de la capçalera només és accionable si hi ha alguna cosa a reiniciar: temps
+  // acumulat (D-03) o una ronda de compte enrere en curs.
+  val canReset = tournament.hasActiveFields(now) || tournament.countdownRoundActive
 
   BoxWithConstraints(modifier = modifier.fillMaxSize().padding(16.dp)) {
     val landscape = maxWidth > maxHeight
     if (landscape) {
       Column(Modifier.fillMaxSize()) {
-        // En horitzontal no hi ha alçada per a una fila extra: el reinici va a la capçalera.
         Header(
           onSettingsClick = { showSettingsDialog = true },
-          onResetClick = if (hasActivity) ({ showResetDialog = true }) else null,
+          onResetClick = { showResetDialog = true },
+          resetEnabled = canReset,
           compact = true,
         )
         Row(
@@ -192,19 +195,10 @@ internal fun MainContent(
         Column(Modifier.fillMaxSize().padding(bottom = END_OF_DAY_HEIGHT + FOOTER_GAP)) {
           Header(
             onSettingsClick = { showSettingsDialog = true },
+            onResetClick = { showResetDialog = true },
+            resetEnabled = canReset,
             compact = dense,
           )
-          if (hasActivity) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-              TextButton(onClick = { showResetDialog = true }) {
-                Text(
-                  text = stringResource(R.string.reset_day),
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              }
-            }
-          }
           HeroCard(
             field = state.currentField,
             fieldIndex = state.selectedField,
@@ -299,29 +293,32 @@ private fun Tournament.fieldsWithTimer(now: Long): List<Int> =
   }
 
 /**
- * Capçalera: icona de l'app, nom i accés a la configuració (la roda dentada obre el diàleg del
- * nombre de camps, D-02). El reinici de jornada és text discret, mai dins del diàleg.
+ * Capçalera: icona de l'app, nom, paperera de reinici de jornada i accés a la configuració (la roda
+ * dentada obre el diàleg del nombre de camps, D-02).
  *
- * En vertical viu a sota la capçalera ([onResetClick] dibuixat pel pare); en horitzontal, on no hi
- * ha alçada, va al final d'aquesta fila.
+ * La paperera va immediatament a l'esquerra de la roda dentada (mateixa fila, alineació dreta) i
+ * queda apagada quan no hi ha res a reiniciar ([resetEnabled]): així no sembla una acció morta i
+ * no cal amagar-la ni afegir-hi text.
  */
 @Composable
 private fun Header(
   onSettingsClick: () -> Unit,
+  onResetClick: () -> Unit,
+  resetEnabled: Boolean,
   modifier: Modifier = Modifier,
   compact: Boolean = false,
-  onResetClick: (() -> Unit)? = null,
 ) {
   Row(
     modifier = modifier.fillMaxWidth().heightIn(min = if (compact) 48.dp else 56.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    // Icona provisional (TBD: la definitiva encara no existeix): el mateix cronòmetre del launcher.
+    // Icona de l'app («A · Añadido»): ja porta els colors. `Color.Unspecified` és imprescindible:
+    // el tint per defecte d'`Icon` és `LocalContentColor` i la pintaria d'un sol color pla.
     Icon(
-      painter = painterResource(R.drawable.ic_timer),
+      painter = painterResource(R.drawable.ic_app_icon),
       contentDescription = null,
-      tint = MaterialTheme.colorScheme.primary,
-      modifier = Modifier.size(if (compact) 24.dp else 28.dp),
+      tint = Color.Unspecified,
+      modifier = Modifier.size(if (compact) 28.dp else 32.dp),
     )
     Spacer(Modifier.width(8.dp))
     Text(
@@ -333,14 +330,20 @@ private fun Header(
       maxLines = 1,
       modifier = Modifier.weight(1f),
     )
-    if (onResetClick != null) {
-      TextButton(onClick = onResetClick) {
-        Text(
-          text = stringResource(R.string.reset_day),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
+    IconButton(
+      onClick = onResetClick,
+      enabled = resetEnabled,
+      colors =
+        IconButtonDefaults.iconButtonColors(
+          contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+          disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        ),
+    ) {
+      Icon(
+        painter = painterResource(R.drawable.ic_delete),
+        contentDescription = stringResource(R.string.reset_day),
+        modifier = Modifier.size(24.dp),
+      )
     }
     IconButton(onClick = onSettingsClick) {
       Icon(
@@ -728,6 +731,10 @@ private fun EndOfDayButton(
 /**
  * Configuració (de moment només el nombre de camps, 1..12, D-02). S'obre amb la roda dentada de la
  * capçalera.
+ *
+ * El nombre es tria amb dos botons grans (48 dp) menys/plus i el valor al mig: amb el guant i el sol
+ * de l'organitzador, prémer un botó gran és més segur que arrossegar un `Slider`. L'estat és local
+ * ([selected]) i només s'aplica en confirmar amb «Desa».
  */
 @Composable
 private fun SettingsDialog(
@@ -746,16 +753,32 @@ private fun SettingsDialog(
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-          text = pluralStringResource(R.plurals.field_count_value, selected, selected),
-          style = MaterialTheme.typography.bodyLarge,
-        )
-        Slider(
-          value = selected.toFloat(),
-          onValueChange = { selected = it.roundToInt() },
-          valueRange = Tournament.MIN_FIELD_COUNT.toFloat()..Tournament.MAX_FIELD_COUNT.toFloat(),
-          steps = Tournament.MAX_FIELD_COUNT - Tournament.MIN_FIELD_COUNT - 1,
-        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          FieldCountButton(
+            symbol = "\u2212",
+            description = stringResource(R.string.field_count_decrease),
+            enabled = selected > Tournament.MIN_FIELD_COUNT,
+            onClick = { selected-- },
+          )
+          Text(
+            text = pluralStringResource(R.plurals.field_count_value, selected, selected),
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+          )
+          FieldCountButton(
+            symbol = "+",
+            description = stringResource(R.string.field_count_increase),
+            enabled = selected < Tournament.MAX_FIELD_COUNT,
+            onClick = { selected++ },
+          )
+        }
       }
     },
     confirmButton = {
@@ -769,4 +792,32 @@ private fun SettingsDialog(
       }
     },
   )
+}
+
+/**
+ * Botó gran (48 dp) de menys/plus del diàleg de configuració.
+ *
+ * El símbol és un caràcter (no una icona) perquè no cal afegir cap drawable nou; queda centrat dins
+ * el botó i la semàntica és la del botó («Menys camps»/«Més camps»), no la del glif.
+ */
+@Composable
+private fun FieldCountButton(
+  symbol: String,
+  description: String,
+  enabled: Boolean,
+  onClick: () -> Unit,
+) {
+  FilledTonalIconButton(
+    onClick = onClick,
+    enabled = enabled,
+    modifier = Modifier.size(48.dp),
+  ) {
+    Text(
+      text = symbol,
+      fontSize = 28.sp,
+      fontWeight = FontWeight.Bold,
+      maxLines = 1,
+      modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+    )
+  }
 }

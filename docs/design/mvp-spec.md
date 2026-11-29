@@ -22,13 +22,15 @@ de moment: completar `Type.kt` només amb els estils d'aquesta spec.
 
 Jerarquia vertical (columna, `padding` 16 dp, `safeDrawing`):
 
-1. Capçalera (56 dp): icona de l'app (cronòmetre provisional, 28 dp, tint `primary`) · nom
-   `Temps afegit` (títol gran, 22 sp, `onSurface`) · roda dentada 48 dp (`onSurfaceVariant`,
-   `contentDescription` «Configuració») que obre el diàleg de configuració. **No** hi ha comptador
-   «Camps amb temps: n/N».
-   Sota la capçalera, només quan hi ha activitat (algun camp corrent o amb temps), l'acció
-   `Reinicia jornada` com a text discret (`bodyMedium`, `onSurfaceVariant`), alineada a la dreta.
-   No viu dins del diàleg de configuració ni del peu.
+1. Capçalera (56 dp): icona de l'app (`drawable/ic_app_icon`, 32 dp, **sense tint**: la identitat
+   «A · Añadido» ja porta els colors) · nom `Temps afegit` (títol gran, 22 sp, `onSurface`) ·
+   paperera de reinici (`ic_delete`, `IconButton` 48 dp, `onSurfaceVariant`, `contentDescription`
+   «Reinicia jornada») **immediatament a l'esquerra** de la roda dentada · roda dentada 48 dp
+   (`onSurfaceVariant`, `contentDescription` «Configuració») que obre el diàleg de configuració.
+   **No** hi ha comptador «Camps amb temps: n/N» ni cap fila extra sota la capçalera.
+   La paperera és l'única acció de reinici de la jornada (obre el diàleg de confirmació) i queda
+   **desactivada** (`onSurface` 38 %, no clicable) quan no hi ha res a reiniciar: cap camp amb temps
+   acumulat ni ronda de compte enrere activa. No s'amaga: la posició és estable i no balla.
 2. Hero del camp actual (targeta `surfaceContainer`, `corner` 16 dp, `padding` 20 dp):
    - Fila del títol: fletxa esquerra ‹ + `Camp 4` centrat + fletxa dreta ›, tot a la mateixa fila.
      Títol 40 sp, negreta, `onSurface`; és l'element més gran. Fletxes 56×56 dp (`IconButton` amb
@@ -45,9 +47,12 @@ Jerarquia vertical (columna, `padding` 16 dp, `safeDrawing`):
    (encara que el temps sigui `00:00`, atenuat `onSurfaceVariant`, sense marcador). Ordre sempre per
    número de camp; la fila del camp seleccionat es destaca amb `surfaceContainerHigh`. Tocar una fila
    selecciona aquell camp (mateix efecte que fletxes).
-4. Configuració (roda dentada): `AlertDialog` amb títol «Configuració», etiqueta «Nombre de camps»,
-   valor en plural («N camps») i `Slider` 1..12 (D-02) [Cancel·la / Desa]. De moment només conté el
-   nombre de camps.
+4. Configuració (roda dentada): `AlertDialog` amb títol «Configuració», etiqueta «Nombre de camps»
+   i una fila amb dos botons grans **−** / **+** (`FilledTonalIconButton` 48×48 dp; `contentDescription`
+   «Menys camps» / «Més camps») i el valor en plural («N camps») al mig. El − es desactiva a 1 i el
+   + a 12 (D-02, 1..12) [Cancel·la / Desa]. L'estat és local: només s'aplica en confirmar amb «Desa».
+   De moment només conté el nombre de camps. Prèmer botons grans és més segur amb una mà i guant que
+   arrossegar una barra.
 5. Peu fix: botó `Final de jornada` (`FilledTonalButton` o `OutlinedButton` amb `error`? No:
    `primaryContainer`/`onPrimaryContainer`), amplada completa, 56 dp, icona bandera 24 dp,
    text 18 sp. Deshabilitat (`onSurface` 38 % sobre `surfaceContainerHighest`) si cap camp >0.
@@ -62,8 +67,8 @@ scroll intern (2 columnes si amplada ≥600 dp, 1 si no).
 
 Horitzontal (amplada > alçada): dues columnes, hero compacte a l'esquerra (fila `‹ Camp N ›` amb
 fletxes de 40 dp, temps 40 sp centrat, botó 56 dp) i llista a la dreta; el peu `Final de jornada`
-segueix a baix i amplada completa. Com que no hi ha alçada per a una fila extra, `Reinicia jornada`
-va al final de la mateixa fila de la capçalera.
+segueix a baix i amplada completa. La paperera de reinici ja viu a la capçalera, així que en
+horitzontal no cal cap fila extra (la capçalera és la mateixa en les dues orientacions).
 
 ## 2. Pantalla de compte enrere (D-04, D-05)
 
@@ -97,21 +102,25 @@ Claris: `surface` fons, `onSurface` text, `primary` acció. Fosc: mateixos rols 
 números sempre en `onSurface`/`onPrimary` (mai `onSurfaceVariant` a l'hero ni a les files amb
 temps); botons amb fons sòlid, no transparents. Provar amb brillo al 50 %.
 
-## Icona (provisional, TBD)
+## Icona
 
-Cronòmetre simple amb els colors del tema: `drawable/ic_launcher_foreground.xml` (primer pla del
-launcher, sobre `ic_launcher_background.xml` en `primary` pla) i la mateixa forma a
-`drawable/ic_timer.xml`, que es fa servir a la capçalera tintada amb `primary`. La icona definitiva
-queda pendent (TBD).
+Identitat «A · Añadido» (detall a `docs/design/app-icon.md`): launcher adaptatiu amb
+`drawable/ic_launcher_background.xml` + `ic_launcher_foreground.xml` (i `ic_launcher_monochrome.xml`
+per al tema monocrom). A la capçalera es fa servir `drawable/ic_app_icon.xml`: la mateixa icona amb
+cantonades arrodonides, 32 dp i **sense tint** (porta el fons fosc i els traços blau/blanc).
+L'antic cronòmetre `drawable/ic_timer.xml` s'ha eliminat: capçalera i launcher comparteixen la
+mateixa identitat.
 
 ## Textos per a `strings.xml` (català, D-07)
 
 - `app_name`: «Temps afegit» (també el label del launcher) · `camp`: «Camp %1$d»
 - `settings`: «Configuració» (`contentDescription` de la roda dentada) · `settings_title`:
-  «Configuració» (títol del diàleg) · `field_count_label`: «Nombre de camps»
+  «Configuració» (títol del diàleg) · `field_count_label`: «Nombre de camps» ·
+  `field_count_decrease`: «Menys camps» · `field_count_increase`: «Més camps»
 - `status_finished`: «Acabat» (a les files del compte enrere; no hi ha «Aturat»/«Corrent»)
 - `start`: «Inicia» · `pause`: «Atura» · `previous_camp`: «Camp anterior» · `next_camp`: «Camp següent»
-- `end_of_day`: «Final de jornada» · `reset_day`: «Reinicia jornada»
+- `end_of_day`: «Final de jornada» · `reset_day`: «Reinicia jornada» (només `contentDescription`
+  de la paperera: no hi ha text visible de reinici)
 - `confirm_end_title`: «Iniciar el compte enrere?» · `confirm_end_message`: «No es podrà
   cronometrar més temps. Els camps amb temps començaran a comptar enrere.»
 - `cancel`: «Cancel·la» · `confirm_start`: «Inicia» · `save`: «Desa»

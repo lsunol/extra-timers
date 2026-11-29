@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Fons de la icona adaptativa: el `primary` del tema (Color.kt, `primaryLight`), pla i estable.
-  TBD: icona definitiva (aquesta és provisional, juntament amb `ic_launcher_foreground.xml`).
+  Fons de la icona adaptativa del launcher: navy de la identitat «A · Añadido».
+  Referència: «A · Añadido-html.zip» (concepte A, bg #0F1A2B).
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -9,6 +9,6 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FF00506E"
+        android:fillColor="#0F1A2B"
         android:pathData="M0,0h108v108h-108z" />
 </vector>
