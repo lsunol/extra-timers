@@ -13,5 +13,8 @@ captures/
 .idea/
 *.iml
 .DS_Store
+.externalNativeBuild
+.cxx
+
 # Agents
 .pi/sessions/

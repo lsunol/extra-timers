@@ -1,0 +1,56 @@
+<resources>
+    <string name="app_name">Extra Timers</string>
+
+    <!-- Camps i estats -->
+    <string name="camp">Camp %1$d</string>
+    <string name="status_stopped">Aturat</string>
+    <string name="status_running">Corrent</string>
+    <string name="status_finished">Acabat</string>
+
+    <!-- Pantalla principal -->
+    <string name="start">Inicia</string>
+    <string name="pause">Atura</string>
+    <string name="previous_camp">Camp anterior</string>
+    <string name="next_camp">Camp següent</string>
+    <string name="fields_with_time">Camps amb temps: %1$d/%2$d</string>
+    <string name="fields_with_time_action">Camps amb temps: %1$d de %2$d. Toca per canviar el nombre de camps</string>
+    <string name="end_of_day">Final de jornada</string>
+    <string name="reset_day">Reinicia jornada</string>
+    <string name="confirm_end_title">Iniciar el compte enrere?</string>
+    <string name="confirm_end_message">No es podrà cronometrar més temps. Els camps amb temps començaran a comptar enrere.</string>
+    <string name="confirm_reset_title">Reiniciar la jornada?</string>
+    <string name="confirm_reset_message">S\'atura tot i es posa la jornada a zero. Els camps es conserven.</string>
+    <string name="cancel">Cancel·la</string>
+    <string name="confirm_start">Inicia</string>
+    <string name="confirm_reset">Reinicia</string>
+    <string name="save">Desa</string>
+    <string name="field_count_title">Nombre de camps</string>
+    <string name="reboot_reset_message">El dispositiu s\'ha reiniciat: la jornada torna a zero.</string>
+
+    <!-- Pantalla de compte enrere -->
+    <string name="countdown_title">Compte enrere</string>
+    <string name="countdown_banner">La pantalla no s\'apagarà. Se sonarà un xiulet a cada camp que arribi a zero.</string>
+    <string name="stop_countdown">Atura compte enrere</string>
+    <string name="all_finished">Tots els camps han acabat</string>
+    <!-- Lectura de la fila sencera amb context (TalkBack) -->
+    <string name="countdown_row_remaining">Camp %1$d, queden %2$s</string>
+    <string name="countdown_row_finished">Camp %1$d, acabat</string>
+    <string name="back">Torna</string>
+
+    <!-- Notificacions i servei -->
+    <string name="notification_channel_countdown">Compte enrere</string>
+    <string name="notification_channel_countdown_description">Avis del compte enrere dels camps.</string>
+    <string name="notification_next">Proper: %1$s · %2$s</string>
+    <string name="notification_field_finished">Camp %1$d: temps exhaurit</string>
+    <string name="notification_permission_denied">El xiulet sonarà igualment, però no veuràs l\'avís del compte enrere.</string>
+
+    <plurals name="notification_countdown_title">
+        <item quantity="one">%1$d camp en compte enrere</item>
+        <item quantity="other">%1$d camps en compte enrere</item>
+    </plurals>
+
+    <plurals name="field_count_value">
+        <item quantity="one">%1$d camp</item>
+        <item quantity="other">%1$d camps</item>
+    </plurals>
+</resources>
