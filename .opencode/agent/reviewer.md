@@ -1,7 +1,7 @@
 ---
-description: "Revisor de codi d'Extra Timers (família de model diferent de l'implementador). Usa'l després de cada funcionalitat o abans de tancar una fita: correcció de la lògica de temps, cicle de vida, servei/alarmes, tests i simplicitat."
+description: "Revisor de codi d'Extra Timers (Sonnet, subscripció Claude; família diferent de l'implementador). Usa'l després de cada funcionalitat o abans de tancar una fita: correcció de la lògica de temps, cicle de vida, servei/alarmes, tests i simplicitat."
 mode: subagent
-model: github-copilot/gpt-6.1-terra
+model: anthropic/claude-sonnet-5-5
 tools:
   write: false
   edit: false

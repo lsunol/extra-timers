@@ -29,9 +29,10 @@ l'organitzador va de camp en camp a xiular el final.
 - **D-07** UI en català. APK instal·lat a mà (sense Play Store), signat amb el keystore
   compartit `dev.lluissunol` (skill `lluissunol-apk-signing`); `applicationId dev.lluissunol.extratimers`.
 
-Pendents de confirmar amb l'usuari abans d'implementar-los (pregunta, no suposis):
-- Què passa si un cronòmetre de camp està en marxa quan es prem el final de jornada (proposta: s'atura i compta).
-- Volum del xiulet: `USAGE_ALARM` (sona encara que el mòbil estigui en silenci) — proposta per defecte.
+- **D-08** Si un cronòmetre de camp està en marxa quan es prem el final de jornada, s'atura i el
+  temps acumulat fins aquell moment compta per al compte enrere.
+- **D-09** El xiulet sona amb el **volum multimèdia** (`AudioAttributes.USAGE_MEDIA`), no el d'alarma
+  (té prioritat sobre la proposta `USAGE_ALARM` de la skill `android-reliable-timers`).
 
 ## Stack i convencions
 
@@ -57,8 +58,8 @@ el preu de **lectura de memòria cau** (cache read). Per això:
 |---|---|---|---|
 | **Orquestrador** (sessió principal) | `deepseek/deepseek-v4.1-flash-1017` · medium | OpenRouter | Cache read 0,003 $/M, entrada 0,15, sortida 0,6: ~2,5–5 $ per 100 M tokens. AA 32 |
 | `android-developer`, `android-qa`, builtins (`scout`, `worker`…) | el mateix | OpenRouter | Mateix motiu |
-| `reviewer` | `gpt-6.1-terra` · high | GitHub Copilot (crèdits del pla) | Família diferent, AA 51; no gasta del pressupost d'OpenRouter |
-| `ui-designer` | `claude-sonnet-5.5` · medium | GitHub Copilot (crèdits del pla) | Millor Design Arena (UI / Android) |
+| `reviewer` | `claude-sonnet-5-5` · high | Subscripció Claude | Família diferent de l'implementador, AA 55; no gasta d'OpenRouter |
+| `ui-designer` | `meta/muse-ember` · medium | OpenRouter | 0,1 / 0,004 (cache) / 0,5 $/M; AA 36, Design Arena UI 1303, multimodal (captures) |
 | `oracle` | `claude-opus-5-5` · high | Subscripció Claude | Molt excepcional |
 
 Regles d'estalvi per a l'orquestrador:
@@ -69,6 +70,7 @@ Regles d'estalvi per a l'orquestrador:
   memòria cau (ex. `glm-5.3`: cache read ≈ preu d'entrada → ~8 $/100 M; `kimi-k3.1-pro`,
   `deepseek-v4-pro`, `gpt-6.1-terra` o Opus via OpenRouter).
 - Si encallat: una passada de `reviewer`; si continua, `oracle` (avisa l'usuari abans).
+- GitHub Copilot: **no l'usis** fins que l'usuari ho digui (crèdits esgotats fins a l'1 de desembre).
 - Seguiment: `node ~/.agents/ai-build/skills/ai-build-tracking/scripts/tracker.mjs status`.
 
 ## Flota d'agents
@@ -81,8 +83,8 @@ executa `node scripts/sync-agents.mjs` (genera `.pi/agents/`, `.opencode/agent/`
 |---|---|---|
 | `android-developer` | deepseek-v4.1-flash-1017 · medium | Implementa codi, tests i build |
 | `android-qa` | deepseek-v4.1-flash-1017 · low | Emulador: fluxos, captures, pantalla apagada/Doze/mort de procés; no edita |
-| `ui-designer` | Copilot claude-sonnet-5.5 · medium | Especificacions i revisió visual a `docs/design/`; no implementa |
-| `reviewer` | Copilot gpt-6.1-terra · high | Revisió de codi i lògica de temps; no edita |
+| `ui-designer` | OpenRouter muse-ember · medium | Especificacions i revisió visual a `docs/design/`; no implementa |
+| `reviewer` | Claude sonnet-5-5 · high | Revisió de codi i lògica de temps; no edita |
 | `oracle` | Claude opus-5-5 · high | Segona opinió excepcional |
 
 Builtins de pi (`scout`, `researcher`, `worker`, `delegate`…) → DeepSeek via `.pi/settings.json`.

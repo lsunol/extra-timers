@@ -1,7 +1,7 @@
 ---
 description: "Consultor de disseny visual i UX d'Extra Timers. Usa'l abans d'implementar una pantalla nova (proposta concreta) o per revisar captures. Proposa i documenta a docs/design/; no implementa codi."
 mode: subagent
-model: github-copilot/claude-sonnet-5.5
+model: openrouter/meta/muse-ember
 tools:
   write: true
   edit: true

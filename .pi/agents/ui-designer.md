@@ -2,7 +2,7 @@
 name: ui-designer
 description: "Consultor de disseny visual i UX d'Extra Timers. Usa'l abans d'implementar una pantalla nova (proposta concreta) o per revisar captures. Proposa i documenta a docs/design/; no implementa codi."
 tools: read, grep, find, ls, write, edit, web_search, fetch_content, get_search_content
-model: github-copilot/claude-sonnet-5.5
+model: openrouter/meta/muse-ember
 thinking: medium
 skills: ui-ux-pro-max, mobile-android-design
 inheritProjectContext: true
