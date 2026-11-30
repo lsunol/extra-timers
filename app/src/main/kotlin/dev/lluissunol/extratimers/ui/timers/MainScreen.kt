@@ -60,6 +60,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -174,7 +176,7 @@ internal fun MainContent(
           onCreateClick = onCreateTimer,
           resetEnabled = canReset,
           showCreate = state.heroTimer != null,
-          createEnabled = !tournament.hasPending,
+          createEnabled = state.canCreate,
           compact = true,
         )
         Row(
@@ -219,7 +221,7 @@ internal fun MainContent(
             onCreateClick = onCreateTimer,
             resetEnabled = canReset,
             showCreate = state.heroTimer != null,
-            createEnabled = !tournament.hasPending,
+            createEnabled = state.canCreate,
             compact = dense,
           )
           HeroCard(
@@ -425,7 +427,14 @@ private fun HeroCard(
   ) {
     val timer = state.heroTimer
     when {
-      timer == null -> CreateHero(onCreateTimer = onCreateTimer, compact = compact, dense = dense)
+      timer == null ->
+        CreateHero(
+          onCreateTimer = onCreateTimer,
+          canCreate = state.canCreate,
+          noFreeFields = !state.hasFreeField,
+          compact = compact,
+          dense = dense,
+        )
       compact ->
         CompactHero(
           state = state,
@@ -456,6 +465,8 @@ private fun HeroCard(
 @Composable
 private fun CreateHero(
   onCreateTimer: () -> Unit,
+  canCreate: Boolean,
+  noFreeFields: Boolean,
   compact: Boolean = false,
   dense: Boolean = false,
 ) {
@@ -471,11 +482,14 @@ private fun CreateHero(
   ) {
     FilledIconButton(
       onClick = onCreateTimer,
+      enabled = canCreate,
       modifier = Modifier.size(buttonSize),
       colors =
         IconButtonDefaults.filledIconButtonColors(
           containerColor = MaterialTheme.colorScheme.primary,
           contentColor = MaterialTheme.colorScheme.onPrimary,
+          disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+          disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         ),
     ) {
       Icon(
@@ -492,10 +506,15 @@ private fun CreateHero(
       color = MaterialTheme.colorScheme.onSurface,
       textAlign = TextAlign.Center,
       maxLines = 1,
+      // El botó ja té aquest nom: no s'ha de llegir dues vegades.
+      modifier = Modifier.clearAndSetSemantics {},
     )
     Spacer(Modifier.height(4.dp))
     Text(
-      text = stringResource(R.string.create_timer_hint),
+      text =
+        stringResource(
+          if (noFreeFields) R.string.no_free_fields else R.string.create_timer_hint
+        ),
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       textAlign = TextAlign.Center,
@@ -685,7 +704,7 @@ private fun FullHero(
     )
     Spacer(Modifier.height(if (dense) 10.dp else 16.dp))
     HeroMainButton(
-      labelRes = if (running || pending) R.string.pause else R.string.resume,
+      labelRes = if (running || pending) R.string.stop_timer else R.string.resume,
       iconRes = if (running || pending) R.drawable.ic_pause else R.drawable.ic_play,
       enabled = state.canStopHero || (!pending && timer.hasTimer),
       onClick = onStopOrResume,
@@ -748,7 +767,7 @@ private fun CompactHero(
     )
     Spacer(Modifier.height(6.dp))
     HeroMainButton(
-      labelRes = if (running || pending) R.string.pause else R.string.resume,
+      labelRes = if (running || pending) R.string.stop_timer else R.string.resume,
       iconRes = if (running || pending) R.drawable.ic_pause else R.drawable.ic_play,
       enabled = state.canStopHero || (!pending && timer.hasTimer),
       onClick = onStopOrResume,
@@ -848,6 +867,7 @@ private fun FieldRow(
           if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
         )
         .then(if (clickable) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+        .semantics { this.selected = selected }
         .padding(horizontal = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {

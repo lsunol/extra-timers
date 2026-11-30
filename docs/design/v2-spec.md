@@ -9,6 +9,10 @@ comptar sense haver triat camp i corregir el número si l'organitzador s'ha equi
 - **D-10 — Crear.** En arrencar la jornada (o després d'un reinici) l'hero no mostra cap camp: hi ha
   una icona gran de «crear» que, en prémer-la, engega un cronòmetre a 00:00 que ja compta. L'hero no
   té cap camp assignat i el títol diu «Camp no seleccionat».
+- **D-10b — Sense camp lliure no es crea.** Un cronòmetre sense cap camp on anar no es pot aturar ni
+  desar: deixaria l'organitzador encallat. El «+» i la icona gran es desactiven quan tots els camps
+  tenen cronòmetre (o hi ha un pendent), i l'hero ho explica.
+
 - **D-11 — Assignar i desar.** Mentre el cronòmetre no té camp, les fletxes naveguen **només** pels
   camps lliures (sense cronòmetre). «Atura» queda desactivat fins que hi ha un camp triat; en
   prémer'l, el temps es desa en aquell camp i el cronòmetre passa a ser el d'aquell camp.
@@ -33,6 +37,7 @@ entre tots els camps, sinó per assignar o moure el cronòmetre actual.
 | Estat | Títol | Botó principal | Fletxes |
 |---|---|---|---|
 | Cap cronòmetre | (icona gran de crear) | «Crea un cronòmetre» | amagades |
+| Cap camp lliure | (o «Camp no seleccionat») | desactivat | amagades |
 | Sense camp | «Camp no seleccionat» | «Atura» desactivat | només camps lliures |
 | Amb camp (sense desar) | «Camp N» | «Atura» | mouen l'assignació |
 | Camp corrent | «Camp N» | «Atura» | mouen el cronòmetre a un altre camp lliure |

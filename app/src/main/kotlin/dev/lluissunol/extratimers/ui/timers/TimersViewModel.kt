@@ -69,6 +69,10 @@ data class TimersUiState(
   val hasFreeField: Boolean
     get() = tournament.freeFields.isNotEmpty()
 
+  /** Cert si es pot crear un cronòmetre: cap de pendent i algun camp lliure on assignar-lo (D-10). */
+  val canCreate: Boolean
+    get() = pending == null && hasFreeField
+
   /** Cert si hi ha un cronòmetre desat seleccionat que es pot moure amb les fletxes (D-13). */
   val canMoveTimer: Boolean
     get() = pending == null && currentField?.hasTimer == true && hasFreeField
@@ -107,10 +111,15 @@ class TimersViewModel(
     if (restored.resetAfterReboot) repository.save(_uiState.value.tournament)
   }
 
-  /** Crea un cronòmetre nou, ja en marxa i sense camp assignat (D-10). */
+  /**
+   * Crea un cronòmetre nou, ja en marxa i sense camp assignat (D-10).
+   *
+   * No fa res si no queda cap camp lliure: un cronòmetre que no es pot assignar deixaria
+   * l'organitzador encallat (ni «Atura», ni fletxes, ni «Final de jornada»).
+   */
   fun createTimer() {
     mutate { state, now ->
-      if (state.tournament.hasPending) return@mutate state
+      if (!state.canCreate) return@mutate state
       state.copy(tournament = state.tournament.createPending(now), selectedField = null)
     }
   }

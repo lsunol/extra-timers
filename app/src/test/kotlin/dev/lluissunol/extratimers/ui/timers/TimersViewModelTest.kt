@@ -113,6 +113,27 @@ class TimersViewModelTest {
     assertTrue(repository.saved.last().hasPending)
   }
 
+  /** Sense cap camp lliure, crear un cronòmetre deixaria l'organitzador encallat (revisió v2). */
+  @Test
+  fun createTimer_senseCampsLliures_noFaRes() {
+    val repository =
+      FakeTimersRepository(
+        RestoreResult(
+          TimersSnapshot.empty(fieldCount = 2).copy(
+            fields = listOf(FieldTimer(accumulatedMs = 1_000L), FieldTimer(accumulatedMs = 2_000L))
+          ),
+          resetAfterReboot = false,
+        )
+      )
+    val viewModel = TimersViewModel(repository, clock)
+
+    assertFalse(viewModel.uiState.value.canCreate)
+    viewModel.createTimer()
+
+    assertNull(viewModel.uiState.value.pending)
+    assertTrue(repository.saved.isEmpty())
+  }
+
   @Test
   fun createTimer_esIdempotent() {
     clock.setTo(0L)

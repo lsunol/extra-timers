@@ -137,6 +137,14 @@ class MainScreenTest {
     composeTestRule.onAllNodesWithText("00:30").assertCountEquals(2)
   }
 
+  /** Revisió v2: sense cap camp lliure no es pot crear un cronòmetre (quedaria encallat). */
+  @Test
+  fun senseCampsLliures_elBotoDeCrearEstaDesactivat() {
+    mostraPantalla(listOf(FieldTimer(accumulatedMs = 30_000L), FieldTimer(accumulatedMs = 10_000L)))
+
+    composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").assertIsNotEnabled()
+  }
+
   /** D-14: amb un cronòmetre sense camp, «Final de jornada» no es pot prémer. */
   @Test
   fun finalDeJornada_ambCronometreSenseCamp_estaDesactivat() {

@@ -269,6 +269,18 @@ class TournamentTest {
     assertTrue(committed.fields[0] == FieldTimer() && committed.fields[1] == FieldTimer())
   }
 
+  /** Desar a l'instant exacte de crear-lo no ha de deixar el camp com a lliure (revisió v2). */
+  @Test
+  fun commitPending_ambZeroMilisegons_elCampQuedaOcupat() {
+    clock.setTo(1_000L)
+    val tournament = Tournament().withFieldCount(2).createPending(clock.now())
+
+    val committed = tournament.commitPending(0, clock.now())
+
+    assertTrue(committed.fields[0].hasTimer)
+    assertEquals(listOf(1), committed.freeFields)
+  }
+
   @Test
   fun commitPending_enUnCampOcupat_noFaRes() {
     clock.setTo(0L)

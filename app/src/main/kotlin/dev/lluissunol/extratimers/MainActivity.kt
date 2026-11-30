@@ -187,7 +187,10 @@ private fun ExtraTimersApp(viewModel: TimersViewModel, state: TimersUiState) {
           },
           onStopOrResume = {
             // Reprendre un camp aturat també engega un cronòmetre: és el moment de demanar el permís.
-            if (state.currentField?.isRunning != true) requestNotificationPermissionOnce()
+            // Desar un cronòmetre pendent no n'engega cap (el permís ja s'ha demanat en crear-lo).
+            if (state.pending == null && state.currentField?.isRunning != true) {
+              requestNotificationPermissionOnce()
+            }
             viewModel.stopOrResume()
           },
           onEndDay = viewModel::endDay,

@@ -119,7 +119,9 @@ data class Tournament(
   fun commitPending(index: Int, now: Long): Tournament {
     val timer = pending ?: return this
     if (index !in fields.indices || fields[index].hasTimer) return this
-    val stopped = FieldTimer(accumulatedMs = timer.elapsed(now))
+    // Un temps de 0 ms deixaria el camp com a «lliure» i el cronòmetre desat desapareixeria; 1 ms
+    // no es veu (la pantalla pinta segons) però manté el camp ocupat.
+    val stopped = FieldTimer(accumulatedMs = timer.elapsed(now).coerceAtLeast(1L))
     return copy(
       fields = fields.toMutableList().also { it[index] = stopped },
       pending = null,
