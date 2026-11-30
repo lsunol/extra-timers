@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -94,21 +95,23 @@ fun MainScreen(
   onSelectField: (Int) -> Unit,
   onPreviousField: () -> Unit,
   onNextField: () -> Unit,
-  onToggleCurrent: () -> Unit,
+  onCreateTimer: () -> Unit,
+  onStopOrResume: () -> Unit,
   onEndDay: () -> Unit,
   onResetDay: () -> Unit,
   onFieldCountChange: (Int) -> Unit,
   onThemeModeChange: (ThemeMode) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val now = rememberTickerNow(active = state.tournament.fields.any { it.isRunning })
+  val now = rememberTickerNow(active = state.anyRunning)
   MainContent(
     state = state,
     now = now,
     onSelectField = onSelectField,
     onPreviousField = onPreviousField,
     onNextField = onNextField,
-    onToggleCurrent = onToggleCurrent,
+    onCreateTimer = onCreateTimer,
+    onStopOrResume = onStopOrResume,
     onEndDay = onEndDay,
     onResetDay = onResetDay,
     onFieldCountChange = onFieldCountChange,
@@ -136,7 +139,8 @@ internal fun MainContent(
   onSelectField: (Int) -> Unit,
   onPreviousField: () -> Unit,
   onNextField: () -> Unit,
-  onToggleCurrent: () -> Unit,
+  onCreateTimer: () -> Unit,
+  onStopOrResume: () -> Unit,
   onEndDay: () -> Unit,
   onResetDay: () -> Unit,
   onFieldCountChange: (Int) -> Unit,
@@ -152,8 +156,13 @@ internal fun MainContent(
   // buida i cada camp hi apareix en prémer «Inicia» (encara que el temps encara sigui 00:00).
   val fieldsWithTimer = tournament.fieldsWithTimer(now)
   // La paperera de la capçalera només és accionable si hi ha alguna cosa a reiniciar: temps
-  // acumulat (D-03) o una ronda de compte enrere en curs.
-  val canReset = tournament.hasActiveFields(now) || tournament.countdownRoundActive
+  // acumulat (D-03), un cronòmetre sense camp (D-10) o una ronda de compte enrere en curs.
+  val canReset =
+    tournament.hasActiveFields(now) || tournament.countdownRoundActive || tournament.hasPending
+  // «Final de jornada» no pot tancar la jornada amb un cronòmetre sense camp (D-14).
+  val canEndDay = tournament.hasActiveFields(now) && !tournament.hasPending
+  // Mentre hi ha un cronòmetre sense desar, tocar la llista no ha de canviar de camp (D-11).
+  val listClickable = !tournament.hasPending
 
   BoxWithConstraints(modifier = modifier.fillMaxSize().padding(16.dp)) {
     val landscape = maxWidth > maxHeight
@@ -162,7 +171,10 @@ internal fun MainContent(
         Header(
           onSettingsClick = { showSettingsDialog = true },
           onResetClick = { showResetDialog = true },
+          onCreateClick = onCreateTimer,
           resetEnabled = canReset,
+          showCreate = state.heroTimer != null,
+          createEnabled = !tournament.hasPending,
           compact = true,
         )
         Row(
@@ -170,13 +182,12 @@ internal fun MainContent(
           horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           HeroCard(
-            field = state.currentField,
-            fieldIndex = state.selectedField,
-            fieldCount = tournament.fieldCount,
+            state = state,
             now = now,
             onPrevious = onPreviousField,
             onNext = onNextField,
-            onToggle = onToggleCurrent,
+            onCreateTimer = onCreateTimer,
+            onStopOrResume = onStopOrResume,
             compact = true,
             modifier = Modifier.weight(1f).fillMaxHeight(),
           )
@@ -185,12 +196,13 @@ internal fun MainContent(
             fieldsWithTimer = fieldsWithTimer,
             selectedField = state.selectedField,
             now = now,
+            clickable = listClickable,
             onSelectField = onSelectField,
             modifier = Modifier.weight(1f).fillMaxHeight(),
           )
         }
         EndOfDayButton(
-          enabled = tournament.hasActiveFields(now),
+          enabled = canEndDay,
           onClick = { showEndDialog = true },
         )
       }
@@ -204,17 +216,19 @@ internal fun MainContent(
           Header(
             onSettingsClick = { showSettingsDialog = true },
             onResetClick = { showResetDialog = true },
+            onCreateClick = onCreateTimer,
             resetEnabled = canReset,
+            showCreate = state.heroTimer != null,
+            createEnabled = !tournament.hasPending,
             compact = dense,
           )
           HeroCard(
-            field = state.currentField,
-            fieldIndex = state.selectedField,
-            fieldCount = tournament.fieldCount,
+            state = state,
             now = now,
             onPrevious = onPreviousField,
             onNext = onNextField,
-            onToggle = onToggleCurrent,
+            onCreateTimer = onCreateTimer,
+            onStopOrResume = onStopOrResume,
             dense = dense,
           )
           Spacer(Modifier.height(if (dense) 8.dp else 12.dp))
@@ -223,12 +237,13 @@ internal fun MainContent(
             fieldsWithTimer = fieldsWithTimer,
             selectedField = state.selectedField,
             now = now,
+            clickable = listClickable,
             onSelectField = onSelectField,
             modifier = Modifier.weight(1f),
           )
         }
         EndOfDayButton(
-          enabled = tournament.hasActiveFields(now),
+          enabled = canEndDay,
           onClick = { showEndDialog = true },
           modifier = Modifier.align(Alignment.BottomCenter),
         )
@@ -303,18 +318,25 @@ private fun Tournament.fieldsWithTimer(now: Long): List<Int> =
   }
 
 /**
- * Capçalera: icona de l'app, nom, paperera de reinici de jornada i accés a la configuració (la roda
- * dentada obre el diàleg del nombre de camps, D-02).
+ * Capçalera: icona de l'app, nom, botó de crear cronòmetre, paperera de reinici de jornada i accés a
+ * la configuració (la roda dentada obre el diàleg del nombre de camps, D-02).
  *
  * La paperera va immediatament a l'esquerra de la roda dentada (mateixa fila, alineació dreta) i
  * queda apagada quan no hi ha res a reiniciar ([resetEnabled]): així no sembla una acció morta i
  * no cal amagar-la ni afegir-hi text.
+ *
+ * El «+» de crear només surt quan l'hero ja mostra un cronòmetre ([showCreate]): quan l'hero és buit,
+ * la icona gran d'aquell mateix hero és l'acció, i no n'hi ha d'haver dues d'iguals (D-10). Es
+ * desactiva mentre hi ha un cronòmetre sense camp ([createEnabled]).
  */
 @Composable
 private fun Header(
   onSettingsClick: () -> Unit,
   onResetClick: () -> Unit,
+  onCreateClick: () -> Unit,
   resetEnabled: Boolean,
+  showCreate: Boolean,
+  createEnabled: Boolean,
   modifier: Modifier = Modifier,
   compact: Boolean = false,
 ) {
@@ -340,6 +362,18 @@ private fun Header(
       maxLines = 1,
       modifier = Modifier.weight(1f),
     )
+    if (showCreate) {
+      IconButton(onClick = onCreateClick, enabled = createEnabled) {
+        Icon(
+          painter = painterResource(R.drawable.ic_add),
+          contentDescription = stringResource(R.string.create_timer_action),
+          tint =
+            if (createEnabled) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+          modifier = Modifier.size(24.dp),
+        )
+      }
+    }
     IconButton(
       onClick = onResetClick,
       enabled = resetEnabled,
@@ -366,16 +400,20 @@ private fun Header(
   }
 }
 
-/** Hero del camp actual: `‹ Camp N ›`, temps acumulat centrat i botó principal. */
+/**
+ * Hero de dalt: el cronòmetre actual o, si no n'hi ha cap, la icona gran per crear-ne un (D-10).
+ *
+ * Els tres estats es resolen amb [TimersUiState.heroTimer]: `null` → crear; amb camp triat o no,
+ * el títol i el botó principal s'adapten (D-11, D-12).
+ */
 @Composable
 private fun HeroCard(
-  field: FieldTimer,
-  fieldIndex: Int,
-  fieldCount: Int,
+  state: TimersUiState,
   now: Long,
   onPrevious: () -> Unit,
   onNext: () -> Unit,
-  onToggle: () -> Unit,
+  onCreateTimer: () -> Unit,
+  onStopOrResume: () -> Unit,
   modifier: Modifier = Modifier,
   compact: Boolean = false,
   dense: Boolean = false,
@@ -385,39 +423,120 @@ private fun HeroCard(
     shape = RoundedCornerShape(16.dp),
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
   ) {
-    if (compact) {
-      CompactHero(
-        field = field,
-        fieldIndex = fieldIndex,
-        fieldCount = fieldCount,
-        now = now,
-        onPrevious = onPrevious,
-        onNext = onNext,
-        onToggle = onToggle,
-      )
-    } else {
-      FullHero(
-        field = field,
-        fieldIndex = fieldIndex,
-        fieldCount = fieldCount,
-        now = now,
-        onPrevious = onPrevious,
-        onNext = onNext,
-        onToggle = onToggle,
-        dense = dense,
-      )
+    val timer = state.heroTimer
+    when {
+      timer == null -> CreateHero(onCreateTimer = onCreateTimer, compact = compact, dense = dense)
+      compact ->
+        CompactHero(
+          state = state,
+          timer = timer,
+          now = now,
+          onPrevious = onPrevious,
+          onNext = onNext,
+          onStopOrResume = onStopOrResume,
+        )
+      else ->
+        FullHero(
+          state = state,
+          timer = timer,
+          now = now,
+          onPrevious = onPrevious,
+          onNext = onNext,
+          onStopOrResume = onStopOrResume,
+          dense = dense,
+        )
     }
   }
 }
 
 /**
- * Fila del títol de l'hero (D-03): `‹ Camp N ›`. Les fletxes comparteixen fila amb el títol, que
- * queda centrat; amb un sol camp s'amaguen (no deshabilitades: no han de semblar trencades).
+ * Estat buit: cap cronòmetre a la jornada. La icona gran és l'única acció (D-10) i queda a sota el
+ * text que explica què farà, perquè l'organitzador no hagi d'endevinar-ho.
+ */
+@Composable
+private fun CreateHero(
+  onCreateTimer: () -> Unit,
+  compact: Boolean = false,
+  dense: Boolean = false,
+) {
+  val buttonSize = if (compact || dense) 88.dp else 112.dp
+  val iconSize = if (compact || dense) 44.dp else 56.dp
+  Column(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+        .padding(horizontal = 20.dp, vertical = if (compact) 12.dp else 24.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    FilledIconButton(
+      onClick = onCreateTimer,
+      modifier = Modifier.size(buttonSize),
+      colors =
+        IconButtonDefaults.filledIconButtonColors(
+          containerColor = MaterialTheme.colorScheme.primary,
+          contentColor = MaterialTheme.colorScheme.onPrimary,
+        ),
+    ) {
+      Icon(
+        painter = painterResource(R.drawable.ic_add),
+        contentDescription = stringResource(R.string.create_timer_action),
+        modifier = Modifier.size(iconSize),
+      )
+    }
+    Spacer(Modifier.height(if (compact) 8.dp else 14.dp))
+    Text(
+      text = stringResource(R.string.create_timer_action),
+      fontSize = if (compact) 18.sp else 20.sp,
+      fontWeight = FontWeight.Bold,
+      color = MaterialTheme.colorScheme.onSurface,
+      textAlign = TextAlign.Center,
+      maxLines = 1,
+    )
+    Spacer(Modifier.height(4.dp))
+    Text(
+      text = stringResource(R.string.create_timer_hint),
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      textAlign = TextAlign.Center,
+    )
+  }
+}
+
+/** Títol de l'hero: el camp triat o «Camp no seleccionat» (D-10, D-11). */
+@Composable
+private fun heroTitle(state: TimersUiState): String =
+  state.selectedField?.let { stringResource(R.string.camp, it + 1) }
+    ?: stringResource(R.string.field_not_selected)
+
+/**
+ * Text d'ajuda de l'hero. Només quan el cronòmetre encara no té camp: explica que cal triar-ne un
+ * amb les fletxes (o que no en queda cap de lliure).
+ */
+@Composable
+private fun heroHint(state: TimersUiState): String? =
+  when {
+    state.pending == null || state.selectedField != null -> null
+    state.hasFreeField -> stringResource(R.string.assign_hint)
+    else -> stringResource(R.string.no_free_fields)
+  }
+
+/** Cert si les fletxes tenen sentit: hi ha un cronòmetre i algun camp lliure on anar. */
+private fun showArrows(state: TimersUiState): Boolean =
+  state.heroTimer != null && state.fieldCount > 1 && state.hasFreeField
+
+/**
+ * Fila del títol de l'hero: `‹ Camp N ›` o `‹ Camp no seleccionat ›` (D-10, D-11).
+ *
+ * Les fletxes comparteixen fila amb el títol, que queda centrat. S'amaguen (no es deshabiliten) quan
+ * no porten enlloc: sense cronòmetre, amb un sol camp o quan tots els camps ja tenen cronòmetre.
+ * El títol sense camp va en color secundari: així es veu d'un cop d'ull que encara no s'ha triat.
  */
 @Composable
 private fun HeroTitleRow(
-  fieldIndex: Int,
-  fieldCount: Int,
+  title: String,
+  assigned: Boolean,
+  showArrows: Boolean,
   titleSize: TextUnit,
   arrowSize: Dp,
   iconSize: Dp,
@@ -429,7 +548,7 @@ private fun HeroTitleRow(
     modifier = modifier.fillMaxWidth(),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    if (fieldCount > 1) {
+    if (showArrows) {
       ArrowButton(
         iconRes = R.drawable.ic_chevron_left,
         description = stringResource(R.string.previous_camp),
@@ -441,15 +560,21 @@ private fun HeroTitleRow(
       Spacer(Modifier.size(arrowSize))
     }
     Text(
-      text = stringResource(R.string.camp, fieldIndex + 1),
+      text = title,
       fontSize = titleSize,
       fontWeight = FontWeight.Bold,
-      color = MaterialTheme.colorScheme.onSurface,
+      color =
+        if (assigned) MaterialTheme.colorScheme.onSurface
+        else MaterialTheme.colorScheme.onSurfaceVariant,
       textAlign = TextAlign.Center,
-      maxLines = 1,
+      // «Camp N» cap en una línia; «Camp no seleccionat» no, i parteix-se en dues és més llegible
+      // que escapçar-lo amb punts suspensius.
+      maxLines = if (assigned) 1 else 2,
+      softWrap = !assigned,
+      overflow = TextOverflow.Ellipsis,
       modifier = Modifier.weight(1f),
     )
-    if (fieldCount > 1) {
+    if (showArrows) {
       ArrowButton(
         iconRes = R.drawable.ic_chevron_right,
         description = stringResource(R.string.next_camp),
@@ -464,6 +589,44 @@ private fun HeroTitleRow(
 }
 
 /**
+ * Botó principal de l'hero: «Atura» (desar o aturar) o «Reprèn» (D-11, D-12).
+ *
+ * Quan no es pot prémer es queda desactivat i en color apagat, no amagat: l'organitzador ha de
+ * veure que l'acció existeix i que encara li falta triar el camp.
+ */
+@Composable
+private fun HeroMainButton(
+  labelRes: Int,
+  iconRes: Int,
+  enabled: Boolean,
+  onClick: () -> Unit,
+  height: Dp,
+  fontSize: TextUnit,
+  iconSize: Dp,
+) {
+  Button(
+    onClick = onClick,
+    enabled = enabled,
+    modifier = Modifier.fillMaxWidth().height(height),
+    colors =
+      ButtonDefaults.buttonColors(
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+      ),
+  ) {
+    Icon(
+      painter = painterResource(iconRes),
+      contentDescription = null,
+      modifier = Modifier.size(iconSize),
+    )
+    Spacer(Modifier.width(8.dp))
+    Text(text = stringResource(labelRes), fontSize = fontSize, maxLines = 1)
+  }
+}
+
+/**
  * Hero complet (vertical): `‹ Camp N ›`, temps a 72 sp centrat i botó principal.
  *
  * Amb [dense] (pantalles baixes o font gran) baixa temps, tipografia i separacions: l'hero ha de
@@ -471,63 +634,65 @@ private fun HeroTitleRow(
  */
 @Composable
 private fun FullHero(
-  field: FieldTimer,
-  fieldIndex: Int,
-  fieldCount: Int,
+  state: TimersUiState,
+  timer: FieldTimer,
   now: Long,
   onPrevious: () -> Unit,
   onNext: () -> Unit,
-  onToggle: () -> Unit,
+  onStopOrResume: () -> Unit,
   dense: Boolean = false,
 ) {
   val verticalPadding = when {
     dense -> 10.dp
-    fieldCount == 1 -> 32.dp
+    state.selectedField == null -> 24.dp
     else -> 20.dp
   }
   val arrowSize = if (dense) 48.dp else 56.dp
+  val running = timer.isRunning
+  val pending = state.pending != null
   Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = verticalPadding)) {
     HeroTitleRow(
-      fieldIndex = fieldIndex,
-      fieldCount = fieldCount,
-      titleSize = if (dense) 32.sp else 40.sp,
+      title = heroTitle(state),
+      assigned = state.selectedField != null,
+      showArrows = showArrows(state),
+      titleSize = when {
+        dense -> 28.sp
+        state.selectedField == null -> 26.sp
+        else -> 40.sp
+      },
       arrowSize = arrowSize,
       iconSize = if (dense) 28.dp else 32.dp,
       onPrevious = onPrevious,
       onNext = onNext,
     )
+    heroHint(state)?.let { hint ->
+      Spacer(Modifier.height(if (dense) 4.dp else 6.dp))
+      Text(
+        text = hint,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+      )
+    }
     Spacer(Modifier.height(if (dense) 8.dp else 12.dp))
     TimerText(
-      text = formatElapsed(field.elapsed(now)),
+      text = formatElapsed(timer.elapsed(now)),
       fontSize = if (dense) 56.sp else 72.sp,
       color = MaterialTheme.colorScheme.onSurface,
       modifier = Modifier.fillMaxWidth(),
       textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(if (dense) 10.dp else 16.dp))
-    Button(
-      onClick = onToggle,
-      modifier = Modifier.fillMaxWidth().height(if (dense) 56.dp else 64.dp),
-      colors =
-        ButtonDefaults.buttonColors(
-          containerColor = MaterialTheme.colorScheme.primary,
-          contentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
-    ) {
-      Icon(
-        painter =
-          painterResource(
-            if (field.isRunning) R.drawable.ic_pause else R.drawable.ic_play
-          ),
-        contentDescription = null,
-        modifier = Modifier.size(if (dense) 24.dp else 28.dp),
-      )
-      Spacer(Modifier.width(8.dp))
-      Text(
-        text = stringResource(if (field.isRunning) R.string.pause else R.string.start),
-        fontSize = if (dense) 18.sp else 20.sp,
-      )
-    }
+    HeroMainButton(
+      labelRes = if (running || pending) R.string.pause else R.string.resume,
+      iconRes = if (running || pending) R.drawable.ic_pause else R.drawable.ic_play,
+      enabled = state.canStopHero || (!pending && timer.hasTimer),
+      onClick = onStopOrResume,
+      height = if (dense) 56.dp else 64.dp,
+      fontSize = if (dense) 18.sp else 20.sp,
+      iconSize = if (dense) 24.dp else 28.dp,
+    )
   }
 }
 
@@ -538,14 +703,15 @@ private fun FullHero(
  */
 @Composable
 private fun CompactHero(
-  field: FieldTimer,
-  fieldIndex: Int,
-  fieldCount: Int,
+  state: TimersUiState,
+  timer: FieldTimer,
   now: Long,
   onPrevious: () -> Unit,
   onNext: () -> Unit,
-  onToggle: () -> Unit,
+  onStopOrResume: () -> Unit,
 ) {
+  val running = timer.isRunning
+  val pending = state.pending != null
   Column(
     modifier =
       Modifier
@@ -554,47 +720,42 @@ private fun CompactHero(
         .padding(horizontal = 16.dp, vertical = 8.dp)
   ) {
     HeroTitleRow(
-      fieldIndex = fieldIndex,
-      fieldCount = fieldCount,
-      titleSize = 26.sp,
+      title = heroTitle(state),
+      assigned = state.selectedField != null,
+      showArrows = showArrows(state),
+      titleSize = if (state.selectedField == null) 18.sp else 26.sp,
       arrowSize = 40.dp,
       iconSize = 24.dp,
       onPrevious = onPrevious,
       onNext = onNext,
     )
+    heroHint(state)?.let { hint ->
+      Text(
+        text = hint,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+      )
+    }
     Spacer(Modifier.height(4.dp))
     TimerText(
-      text = formatElapsed(field.elapsed(now)),
+      text = formatElapsed(timer.elapsed(now)),
       fontSize = 40.sp,
       color = MaterialTheme.colorScheme.onSurface,
       modifier = Modifier.fillMaxWidth(),
       textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(6.dp))
-    Button(
-      onClick = onToggle,
-      modifier = Modifier.fillMaxWidth().height(56.dp),
-      colors =
-        ButtonDefaults.buttonColors(
-          containerColor = MaterialTheme.colorScheme.primary,
-          contentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
-    ) {
-      Icon(
-        painter =
-          painterResource(
-            if (field.isRunning) R.drawable.ic_pause else R.drawable.ic_play
-          ),
-        contentDescription = null,
-        modifier = Modifier.size(24.dp),
-      )
-      Spacer(Modifier.width(8.dp))
-      Text(
-        text = stringResource(if (field.isRunning) R.string.pause else R.string.start),
-        fontSize = 18.sp,
-        maxLines = 1,
-      )
-    }
+    HeroMainButton(
+      labelRes = if (running || pending) R.string.pause else R.string.resume,
+      iconRes = if (running || pending) R.drawable.ic_pause else R.drawable.ic_play,
+      enabled = state.canStopHero || (!pending && timer.hasTimer),
+      onClick = onStopOrResume,
+      height = 56.dp,
+      fontSize = 18.sp,
+      iconSize = 24.dp,
+    )
   }
 }
 
@@ -625,16 +786,19 @@ private fun ArrowButton(
 }
 
 /**
- * Vista compacta dels camps amb temporitzador: tocar una fila selecciona aquell camp.
+ * Vista compacta dels camps amb temporitzador: tocar una fila selecciona aquell camp (D-12).
  *
- * L'ordre és sempre per número de camp i només s'hi llisten [fieldsWithTimer].
+ * L'ordre és sempre per número de camp i només s'hi llisten [fieldsWithTimer]. Mentre hi ha un
+ * cronòmetre sense desar les files no són accionables ([clickable]): aquell temps encara no té camp
+ * i triar-ne un de la llista duria a confusió (D-11).
  */
 @Composable
 private fun FieldsList(
   tournament: Tournament,
   fieldsWithTimer: List<Int>,
-  selectedField: Int,
+  selectedField: Int?,
   now: Long,
+  clickable: Boolean,
   onSelectField: (Int) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -653,7 +817,9 @@ private fun FieldsList(
         FieldRow(
           fieldIndex = index,
           elapsed = tournament.fields[index].elapsed(now),
+          running = tournament.fields[index].isRunning,
           selected = index == selectedField,
+          clickable = clickable,
           onClick = { onSelectField(index) },
         )
       }
@@ -665,7 +831,9 @@ private fun FieldsList(
 private fun FieldRow(
   fieldIndex: Int,
   elapsed: Long,
+  running: Boolean,
   selected: Boolean,
+  clickable: Boolean,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -679,7 +847,7 @@ private fun FieldRow(
         .background(
           if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
         )
-        .clickable(role = Role.Button, onClick = onClick)
+        .then(if (clickable) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
         .padding(horizontal = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -699,6 +867,15 @@ private fun FieldRow(
       maxLines = 1,
       modifier = Modifier.weight(1f),
     )
+    if (running) {
+      Icon(
+        painter = painterResource(R.drawable.ic_play),
+        contentDescription = stringResource(R.string.running),
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.size(18.dp),
+      )
+      Spacer(Modifier.width(8.dp))
+    }
     TimerText(
       text = formatElapsed(elapsed),
       fontSize = 24.sp,

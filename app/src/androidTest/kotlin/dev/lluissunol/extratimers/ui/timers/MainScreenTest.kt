@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -23,7 +24,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.test.assertIsSelected
 import dev.lluissunol.extratimers.domain.FieldTimer
 import dev.lluissunol.extratimers.domain.ThemeMode
 import dev.lluissunol.extratimers.domain.Tournament
@@ -36,37 +36,117 @@ import org.junit.Test
  * que els temps són deterministes i no depenen del rellotge de l'emulador.
  *
  * L'estat l'hostatja el test i s'actualitza amb les mateixes transicions pures que el ViewModel, de
- * manera que es poden provar les interaccions (engegar un camp, obrir la configuració).
+ * manera que es poden provar les interaccions (crear un cronòmetre, assignar-lo, reprendre un camp,
+ * moure'l amb les fletxes, obrir la configuració).
  */
 class MainScreenTest {
 
   @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
-  /** Llista buida al principi: només l'hero del camp actual, cap fila a sota. */
-  @Test
-  fun laLlistaComencaBuidaICapCampNoTeTemps() {
-    mostraPantalla(listOf(FieldTimer(), FieldTimer(), FieldTimer()))
+  /**
+   * Instant fix de la pantalla (5 s). Els cronòmetres es creen a 0, així que un cronòmetre desat
+   * sempre té 5 s i la seva fila apareix a la llista, com passaria amb el rellotge real.
+   */
+  private val NOW = 5_000L
 
-    // El camp actual només surt a l'hero (una vegada) i el temps és el de l'hero.
-    composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(1)
-    composeTestRule.onAllNodesWithText("00:00").assertCountEquals(1)
+  /** D-10: sense cap cronòmetre, l'hero és la icona gran de crear i no hi ha cap camp a la llista. */
+  @Test
+  fun laPantallaComencaAmbLaIconaDeCrear() {
+    mostraPantalla(List(3) { FieldTimer() })
+
+    composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(0)
+    composeTestRule.onAllNodesWithText("00:00").assertCountEquals(0)
     composeTestRule.onNodeWithText("Final de jornada").assertIsNotEnabled()
   }
 
-  /** En prémer «Inicia», el camp apareix a la llista encara que el temps sigui 00:00. */
+  /** D-10 i D-11: crear engega el crono sense camp; «Atura» no es pot prémer fins triar-ne un. */
   @Test
-  fun elCampApareixALlistaEnPremerInicia() {
-    mostraPantalla(listOf(FieldTimer(), FieldTimer(), FieldTimer()))
-    composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(1)
+  fun crearCronometre_senseCamp_mostraElCompteINoDeixaDesar() {
+    mostraPantalla(List(3) { FieldTimer() })
 
-    composeTestRule.onNodeWithText("Inicia").performClick()
+    composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").performClick()
 
-    // Ara el camp 1 surt a l'hero i a la llista (i el botó passa a «Atura»).
+    composeTestRule.onNodeWithText("Camp no seleccionat").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Tria el camp amb les fletxes").assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("00:05").assertCountEquals(1)
+    composeTestRule.onNodeWithText("Atura").assertIsNotEnabled()
+    // El «+» de la capçalera no pot crear-ne un altre mentre aquest no tingui camp.
+    composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").assertIsNotEnabled()
+  }
+
+  /** D-11: les fletxes assignen el camp i, en aturar, el crono apareix a la llista. */
+  @Test
+  fun assignarAmbLesFletxes_iDesar_elCampApareixALlista() {
+    mostraPantalla(List(3) { FieldTimer() })
+    composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").performClick()
+
+    composeTestRule.onNodeWithContentDescription("Camp següent").performClick()
+    composeTestRule.onNodeWithText("Camp 1").assertExists()
+    composeTestRule.onNodeWithText("Atura").assertIsEnabled().performClick()
+
+    // Ara el camp 1 surt a l'hero i a la llista, i el botó passa a «Reprèn».
     composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(2)
-    composeTestRule.onAllNodesWithText("00:00").assertCountEquals(2)
-    composeTestRule.onNodeWithText("Atura").assertExists()
-    // Els camps sense temporitzador no es llisten mai.
+    composeTestRule.onAllNodesWithText("00:05").assertCountEquals(2)
+    composeTestRule.onNodeWithText("Reprèn").assertIsEnabled()
+    // Els camps sense cronòmetre no es llisten mai.
     composeTestRule.onAllNodesWithText("Camp 2").assertCountEquals(0)
+  }
+
+  /** D-11: un camp amb cronòmetre no es pot triar per a un crono nou (les fletxes el salten). */
+  @Test
+  fun noEsPotAssignarUnCampQueJaTeCronometre() {
+    mostraPantalla(listOf(FieldTimer(accumulatedMs = 30_000L), FieldTimer(), FieldTimer()))
+
+    // El camp 1 (0) està ocupat i seleccionat: el nou crono ha d'anar a un altre camp.
+    composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").performClick()
+    composeTestRule.onNodeWithText("Tria el camp amb les fletxes").assertIsDisplayed()
+    composeTestRule.onNodeWithContentDescription("Camp següent").performClick()
+
+    composeTestRule.onNodeWithText("Camp 2").assertExists()
+    composeTestRule.onNodeWithText("Camp no seleccionat").assertDoesNotExist()
+  }
+
+  /** D-12: tocar una fila de la llista selecciona el camp i permet reprendre'l. */
+  @Test
+  fun tocarLaFilaDeLaLlista_selleccionaElCampIPermetReprendre() {
+    mostraPantalla(listOf(FieldTimer(accumulatedMs = 30_000L), FieldTimer(accumulatedMs = 10_000L)))
+
+    // L'hero mostra el camp 1; el camp 2 només és a la llista.
+    composeTestRule.onAllNodesWithText("Camp 2").assertCountEquals(1)
+    composeTestRule.onAllNodesWithText("Camp 2")[0].performClick()
+
+    // Ara l'hero és el camp 2 i el seu temps surt dues vegades (hero i fila).
+    composeTestRule.onAllNodesWithText("Camp 2").assertCountEquals(2)
+    composeTestRule.onAllNodesWithText("00:10").assertCountEquals(2)
+    composeTestRule.onNodeWithText("Reprèn").assertIsEnabled().performClick()
+    // Reprès: el botó passa a «Atura» i la fila indica que corre.
+    composeTestRule.onNodeWithText("Atura").assertIsEnabled()
+    composeTestRule.onNodeWithContentDescription("En marxa").assertExists()
+  }
+
+  /** D-13: amb un camp seleccionat, les fletxes mouen el cronòmetre a un altre camp lliure. */
+  @Test
+  fun lesFletxesMouenElCronometreDeCamp() {
+    mostraPantalla(listOf(FieldTimer(accumulatedMs = 30_000L), FieldTimer(), FieldTimer()))
+
+    composeTestRule.onNodeWithContentDescription("Camp següent").performClick()
+
+    composeTestRule.onAllNodesWithText("Camp 2").assertCountEquals(2)
+    composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(0)
+    composeTestRule.onAllNodesWithText("00:30").assertCountEquals(2)
+  }
+
+  /** D-14: amb un cronòmetre sense camp, «Final de jornada» no es pot prémer. */
+  @Test
+  fun finalDeJornada_ambCronometreSenseCamp_estaDesactivat() {
+    mostraPantalla(listOf(FieldTimer(accumulatedMs = 30_000L), FieldTimer()))
+
+    composeTestRule.onNodeWithText("Final de jornada").assertIsEnabled()
+
+    composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").performClick()
+
+    composeTestRule.onNodeWithText("Final de jornada").assertIsNotEnabled()
   }
 
   /** La roda dentada de la capçalera obre la configuració (de moment, el nombre de camps). */
@@ -145,18 +225,19 @@ class MainScreenTest {
     composeTestRule.onNodeWithText("Reiniciar la jornada?").assertExists()
 
     composeTestRule.onNodeWithText("Reinicia").performClick()
-    // Jornada a zero: cap temps i la paperera torna a quedar apagada.
+    // Jornada a zero: cap temps, hero de crear i la paperera torna a quedar apagada.
     composeTestRule.onAllNodesWithText("00:30").assertCountEquals(0)
+    composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").assertExists()
     composeTestRule.onNodeWithContentDescription("Reinicia jornada").assertIsNotEnabled()
   }
 
-  /** L'hero mostra el camp actual i el temps acumulat, amb la llista dels camps amb temps. */
+  /** Amb un camp amb temps, l'hero en mostra el temps i la llista només els camps amb cronòmetre. */
   @Test
   fun mostraElCampActualIElTempsAcumulat() {
     mostraPantalla(listOf(FieldTimer(accumulatedMs = 30_000L), FieldTimer()))
 
     composeTestRule.onNodeWithContentDescription("Configuració").assertExists()
-    composeTestRule.onNodeWithText("Inicia").assertExists()
+    composeTestRule.onNodeWithText("Reprèn").assertExists()
     // El camp 1 i el seu temps surten a l'hero i a la fila de la llista (el camp 2, sense temps, no).
     composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(2)
     composeTestRule.onAllNodesWithText("00:30").assertCountEquals(2)
@@ -178,12 +259,13 @@ class MainScreenTest {
    */
   @Test
   fun enHoritzontalElBotoIElPeuSonVisibles() {
+    // Sis camps amb cronòmetre i sis de lliures: la llista té files i les fletxes, on van.
     mostraPantalla(
-      fields = List(12) { FieldTimer(accumulatedMs = 1_000L) },
+      fields = List(12) { if (it < 6) FieldTimer(accumulatedMs = 1_000L) else FieldTimer() },
       size = 380.dp to 310.dp,
     )
 
-    composeTestRule.onNodeWithText("Inicia").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Reprèn").assertIsDisplayed()
     composeTestRule.onNodeWithText("Final de jornada").assertIsDisplayed()
     // En horitzontal les fletxes comparteixen fila amb el títol del camp.
     composeTestRule.onNodeWithContentDescription("Camp següent").assertIsDisplayed()
@@ -199,7 +281,7 @@ class MainScreenTest {
     mostraPantalla(fields = List(12) { FieldTimer(accumulatedMs = 1_000L) }, size = 393.dp to 600.dp, fontScale = 1.3f)
 
     composeTestRule.onNodeWithText("Final de jornada").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Inicia").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Reprèn").assertIsDisplayed()
     // La primera fila de la llista compacta (56 dp) hi cap: camp 1 apareix a l'hero i a la llista.
     composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(2)
   }
@@ -263,27 +345,65 @@ class MainScreenTest {
     }
   }
 
+  /**
+   * Banc de proves de [MainContent]: replica les transicions pures del ViewModel (l'instant és
+   * sempre 0, així que els temps no depenen del rellotge de l'emulador).
+   */
   @Composable
   private fun screen(fields: List<FieldTimer>) {
+    fun Tournament.seleccioInicial(): Int? =
+      if (hasPending) null else fields.indexOfFirst { it.hasTimer }.takeIf { it >= 0 }
+
+    val tournament = remember {
+      Tournament(fields = fields, countdowns = List(fields.size) { null })
+    }
     var state by
       remember {
-        mutableStateOf(
-          TimersUiState(
-            tournament = Tournament(fields = fields, countdowns = List(fields.size) { null })
-          )
-        )
+        mutableStateOf(TimersUiState(tournament = tournament, selectedField = tournament.seleccioInicial()))
       }
+
+    fun shift(step: Int) {
+      val current = state.tournament
+      if (current.hasPending) {
+        val target = current.nextFreeField(state.selectedField, step) ?: return
+        state = state.copy(selectedField = target)
+      } else {
+        val from = state.selectedField ?: return
+        val target = current.nextFreeField(from, step) ?: return
+        state = state.copy(tournament = current.moveTimer(from, target), selectedField = target)
+      }
+    }
+
     MainContent(
       state = state,
-      now = 0L,
-      onSelectField = { state = state.copy(selectedField = it) },
-      onPreviousField = {},
-      onNextField = {},
-      onToggleCurrent = {
-        state = state.copy(tournament = state.tournament.toggleField(state.selectedField, 0L))
+      now = NOW,
+      onSelectField = { index ->
+        val current = state.tournament
+        if (!current.hasPending && current.fields.getOrNull(index)?.hasTimer == true) {
+          state = state.copy(selectedField = index)
+        }
       },
-      onEndDay = { state = state.copy(tournament = state.tournament.endDay(0L)) },
-      onResetDay = { state = state.copy(tournament = state.tournament.resetDay()) },
+      onPreviousField = { shift(-1) },
+      onNextField = { shift(1) },
+      onCreateTimer = {
+        state = state.copy(tournament = state.tournament.createPending(0L), selectedField = null)
+      },
+      onStopOrResume = {
+        val current = state.tournament
+        val index = state.selectedField
+        state =
+          when {
+            current.hasPending && index != null ->
+              state.copy(tournament = current.commitPending(index, NOW), selectedField = index)
+            !current.hasPending && index != null ->
+              state.copy(tournament = current.toggleField(index, NOW))
+            else -> state
+          }
+      },
+      onEndDay = { state = state.copy(tournament = state.tournament.endDay(NOW)) },
+      onResetDay = {
+        state = state.copy(tournament = state.tournament.resetDay(), selectedField = null)
+      },
       onFieldCountChange = { state = state.copy(tournament = state.tournament.withFieldCount(it)) },
       onThemeModeChange = { state = state.copy(themeMode = it) },
     )

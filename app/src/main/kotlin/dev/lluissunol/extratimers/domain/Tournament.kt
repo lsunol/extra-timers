@@ -9,6 +9,11 @@ package dev.lluissunol.extratimers.domain
 data class Tournament(
   val fields: List<FieldTimer> = List(DEFAULT_FIELD_COUNT) { FieldTimer() },
   val countdowns: List<Countdown?> = List(DEFAULT_FIELD_COUNT) { null },
+  /**
+   * Cronòmetre creat i encara sense camp assignat (D-10, D-15): corre des que es crea i, en
+   * aturar-lo, el temps es desa al camp triat (D-11).
+   */
+  val pending: FieldTimer? = null,
 ) {
   init {
     require(fields.size in MIN_FIELD_COUNT..MAX_FIELD_COUNT) { "Nombre de camps fora de rang" }
@@ -22,6 +27,14 @@ data class Tournament(
   /** Cert si la ronda de compte enrere està engegada (algun camp compta enrere). */
   val countdownRoundActive: Boolean
     get() = countdowns.any { it != null }
+
+  /** Cert si hi ha un cronòmetre creat sense camp assignat (D-10). */
+  val hasPending: Boolean
+    get() = pending != null
+
+  /** Camps sense cronòmetre: els únics on es pot assignar o moure un cronòmetre (D-11, D-13). */
+  val freeFields: List<Int>
+    get() = fields.indices.filter { !fields[it].hasTimer }
 
   /** Cert si hi ha ronda activa i tots els seus comptes enrere han arribat a zero. */
   fun allFinished(now: Long): Boolean =
@@ -63,6 +76,8 @@ data class Tournament(
    * Si cap camp té temps, no hi ha res a comptar i retorna aquest mateix estat.
    */
   fun endDay(now: Long): Tournament {
+    // Amb un cronòmetre sense camp, tancar la jornada perdria aquell temps: no es fa res (D-14).
+    if (hasPending) return this
     val stopped = fields.map { it.stop(now) }
     if (stopped.none { it.elapsed(now) > 0 }) return this
     val newCountdowns = stopped.map { field ->
@@ -80,13 +95,78 @@ data class Tournament(
 
   /** Posa tota la jornada a zero (D-02): cronòmetres aturats i sense comptes enrere. */
   fun resetDay(): Tournament {
-    val alreadyReset = !countdownRoundActive && fields.all { it == FieldTimer() }
+    val alreadyReset = !countdownRoundActive && !hasPending && fields.all { it == FieldTimer() }
     if (alreadyReset) return this
     return Tournament(
       fields = List(fieldCount) { FieldTimer() },
       countdowns = List(fieldCount) { null },
     )
   }
+
+  /**
+   * Crea el cronòmetre pendent, ja en marxa (D-10). Idempotent: si ja n'hi ha un, no en crea cap
+   * més (només se'n pot crear un alhora) i retorna aquest mateix estat.
+   */
+  fun createPending(now: Long): Tournament =
+    if (hasPending) this else copy(pending = FieldTimer(runningSince = now))
+
+  /**
+   * Atura el cronòmetre pendent i en desa el temps al camp [index] (D-11).
+   *
+   * No fa res si no hi ha cronòmetre pendent o si el camp ja té cronòmetre: un camp no pot acabar
+   * amb dos temps sumats per error.
+   */
+  fun commitPending(index: Int, now: Long): Tournament {
+    val timer = pending ?: return this
+    if (index !in fields.indices || fields[index].hasTimer) return this
+    val stopped = FieldTimer(accumulatedMs = timer.elapsed(now))
+    return copy(
+      fields = fields.toMutableList().also { it[index] = stopped },
+      pending = null,
+    )
+  }
+
+  /**
+   * Mou el cronòmetre desat del camp [from] al camp [to], que ha d'estar lliure (D-13).
+   *
+   * Serveix per corregir el número de camp equivocat; si el cronòmetre corre, segueix corrent.
+   */
+  fun moveTimer(from: Int, to: Int): Tournament {
+    if (from == to) return this
+    if (from !in fields.indices || to !in fields.indices) return this
+    if (!fields[from].hasTimer || fields[to].hasTimer) return this
+    val moved = fields[from]
+    return copy(
+      fields = fields.toMutableList().also {
+        it[to] = moved
+        it[from] = FieldTimer()
+      }
+    )
+  }
+
+  /**
+   * Primer camp lliure en el sentit [step] (+1 cap endavant, -1 cap enrere) a partir de [from],
+   * circularment, o `null` si tots els camps tenen cronòmetre (D-11, D-13).
+   *
+   * Amb [from] `null` (encara no hi ha cap camp triat) comença pel primer camp d'aquell sentit.
+   */
+  fun nextFreeField(from: Int?, step: Int): Int? {
+    require(step != 0) { "El sentit no pot ser 0" }
+    val count = fieldCount
+    val start =
+      when {
+        from != null -> from + step
+        step > 0 -> 0
+        else -> count - 1
+      }
+    for (offset in 0 until count) {
+      val index = floorMod(start + offset * step, count)
+      if (!fields[index].hasTimer) return index
+    }
+    return null
+  }
+
+  private fun floorMod(value: Int, modulus: Int): Int = ((value % modulus) + modulus) % modulus
 
   /**
    * Files de la pantalla de compte enrere (D-04), per pintar-les tal com van: primer els camps que

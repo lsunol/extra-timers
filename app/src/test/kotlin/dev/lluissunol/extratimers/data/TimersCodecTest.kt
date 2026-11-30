@@ -91,11 +91,51 @@ class TimersCodecTest {
   }
 
   @Test
+  fun encodeIDecode_conservenElCronometrePendent() {
+    clock.setTo(1_000L)
+    val withPending = tournament.createPending(clock.now())
+
+    val restored = desaIRestaura(withPending)
+
+    assertTrue(restored.toTournament().hasPending)
+    assertEquals(FieldTimer(runningSince = 1_000L), restored.pending)
+  }
+
+  @Test
+  fun encode_senseCronometrePendent_elDesaAmbGuions() {
+    val raw = TimersCodec.encode(TimersSnapshot(fields = listOf(FieldTimer()), countdowns = listOf(null)))
+
+    assertEquals("-", raw.lines()[1].split(" ").let { it[it.size - 2] })
+    assertNull(requireNotNull(TimersCodec.decode(raw)).pending)
+  }
+
+  /** Una jornada desada per la 1.0.0 (format `/1`) encara s'ha de poder recuperar. */
+  @Test
+  fun decode_formatV1_esLlegeixSenseCronometrePendent() {
+    val raw = "extra-timers-state/1\n3 5 7\n1000 - -\n0 - -\n0 4000 -\n"
+
+    val restored = requireNotNull(TimersCodec.decode(raw))
+
+    assertEquals(3, restored.fields.size)
+    assertEquals(FieldTimer(accumulatedMs = 1_000L), restored.fields[0])
+    assertEquals(FieldTimer(runningSince = 4_000L), restored.fields[2])
+    assertNull(restored.pending)
+  }
+
+  @Test
+  fun decode_ambCronometrePendent_trencat_retornaNull() {
+    val raw = TimersCodec.encode(TimersSnapshot.fromTournament(tournament.createPending(1_000L), 3, 0L))
+
+    // Globals amb el cronòmetre pendent a mitges (falta el `runningSince`).
+    assertNull(TimersCodec.decode(raw.replaceFirst("3 3 0 0 1000", "3 3 0 0")))
+  }
+
+  @Test
   fun decode_textInvalid_retornaNull() {
     assertNull(TimersCodec.decode(""))
     assertNull(TimersCodec.decode("no és cap estat"))
     // Versió desconeguda: val més una jornada a zero que interpretar-lo malament.
-    assertNull(TimersCodec.decode(TimersCodec.encode(TimersSnapshot()).replaceFirst("extra-timers-state/1", "extra-timers-state/9")))
+    assertNull(TimersCodec.decode(TimersCodec.encode(TimersSnapshot()).replaceFirst("extra-timers-state/2", "extra-timers-state/9")))
   }
 
   @Test

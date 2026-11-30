@@ -180,10 +180,15 @@ private fun ExtraTimersApp(viewModel: TimersViewModel, state: TimersUiState) {
           onPreviousField = viewModel::previousField,
           onNextField = viewModel::nextField,
           onSelectField = viewModel::selectField,
-          onToggleCurrent = {
-            // Només en engegar (no en aturar): és el moment raonable per demanar el permís.
-            if (!state.currentField.isRunning) requestNotificationPermissionOnce()
-            viewModel.toggleCurrent()
+          onCreateTimer = {
+            // El permís es demana quan arrenca un cronòmetre, no en aturar-lo ni en desar-lo.
+            requestNotificationPermissionOnce()
+            viewModel.createTimer()
+          },
+          onStopOrResume = {
+            // Reprendre un camp aturat també engega un cronòmetre: és el moment de demanar el permís.
+            if (state.currentField?.isRunning != true) requestNotificationPermissionOnce()
+            viewModel.stopOrResume()
           },
           onEndDay = viewModel::endDay,
           onResetDay = viewModel::resetDay,

@@ -13,15 +13,17 @@ import dev.lluissunol.extratimers.domain.Tournament
  * Format (una línia de capçalera, una de dades globals i una línia per camp), amb `-` per als
  * valors absents:
  * ```
- * extra-timers-state/1
- * <fieldCount> <bootCount> <wallClockMs>
+ * extra-timers-state/2
+ * <fieldCount> <bootCount> <wallClockMs> <pendingAccumulatedMs|-> <pendingRunningSince|->
  * <accumulatedMs> <runningSince|-> <countdownEndsAt|->   (fieldCount línies)
  * ```
- * La versió va a la capçalera: si canvia el format, un estat antic es descarta en lloc de
- * malinterpretar-se ([decode] retorna `null`).
+ * La versió va a la capçalera. El format `/1` (sense cronòmetre pendent) encara es llegeix, així
+ * que una jornada en curs no es perd en actualitzar l'app; qualsevol altra versió es descarta en
+ * lloc de malinterpretar-se ([decode] retorna `null`).
  */
 object TimersCodec {
-  private const val HEADER = "extra-timers-state/1"
+  private const val HEADER = "extra-timers-state/2"
+  private const val HEADER_V1 = "extra-timers-state/1"
   private const val MISSING = "-"
 
   /** Instantània a text pla. */
@@ -29,7 +31,14 @@ object TimersCodec {
     buildString {
       appendLine(HEADER)
       appendLine(
-        listOf(snapshot.fields.size, snapshot.bootCount, snapshot.wallClockMs).joinToString(SEPARATOR)
+        listOf(
+            snapshot.fields.size,
+            snapshot.bootCount,
+            snapshot.wallClockMs,
+            snapshot.pending?.accumulatedMs?.toString() ?: MISSING,
+            snapshot.pending?.runningSince?.toString() ?: MISSING,
+          )
+          .joinToString(SEPARATOR)
       )
       snapshot.fields.forEachIndexed { index, field ->
         appendLine(
@@ -49,15 +58,27 @@ object TimersCodec {
    */
   fun decode(raw: String): TimersSnapshot? {
     val lines = raw.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-    if (lines.size < 2 || lines[0] != HEADER) return null
+    if (lines.size < 2) return null
+    val legacy = lines[0] == HEADER_V1
+    if (!legacy && lines[0] != HEADER) return null
 
     val globals = lines[1].tokens()
-    if (globals.size != 3) return null
+    if (globals.size != if (legacy) 3 else 5) return null
     val fieldCount =
       (globals[0].toIntOrNull() ?: return null)
         .coerceIn(Tournament.MIN_FIELD_COUNT, Tournament.MAX_FIELD_COUNT)
     val bootCount = globals[1].toIntOrNull() ?: return null
     val wallClockMs = globals[2].toLongOrNull() ?: return null
+    val pending =
+      if (legacy) {
+        null
+      } else if (globals[3] == MISSING) {
+        null
+      } else {
+        val accumulatedMs = globals[3].toLongOrNull() ?: return null
+        val runningSince = globals[4].toLongOrNull()
+        FieldTimer(accumulatedMs = accumulatedMs.coerceAtLeast(0L), runningSince = runningSince)
+      }
 
     val fields = ArrayList<FieldTimer>(fieldCount)
     val countdowns = ArrayList<Countdown?>(fieldCount)
@@ -73,6 +94,7 @@ object TimersCodec {
     return TimersSnapshot(
       fields = fields,
       countdowns = countdowns,
+      pending = pending,
       bootCount = bootCount,
       wallClockMs = wallClockMs,
     )

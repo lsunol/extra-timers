@@ -19,8 +19,13 @@ import kotlinx.coroutines.flow.asStateFlow
 /** Estat que consumeix la pantalla principal. */
 data class TimersUiState(
   val tournament: Tournament = Tournament(),
-  /** Camp seleccionat (0-based). */
-  val selectedField: Int = 0,
+  /**
+   * Camp sobre el qual actua l'hero (0-based), o `null` si no n'hi ha cap triat (D-10, D-15).
+   *
+   * Segons l'estat vol dir una cosa o una altra: amb un cronòmetre pendent és el camp **on es
+   * desarà** (D-11); amb els camps treballats és el camp del cronòmetre seleccionat (D-12).
+   */
+  val selectedField: Int? = null,
   /** Cert si l'estat s'ha posat a zero perquè el dispositiu s'ha reiniciat. */
   val resetAfterReboot: Boolean = false,
   /** Tema triat a la configuració (Sistema / Clar / Fosc). */
@@ -30,9 +35,43 @@ data class TimersUiState(
   val fieldCount: Int
     get() = tournament.fieldCount
 
+  /** Cronòmetre pendent, si encara no s'ha assignat a cap camp (D-10). */
+  val pending: FieldTimer?
+    get() = tournament.pending
+
   /** Camp seleccionat, ja acotat al rang vàlid. */
-  val currentField: FieldTimer
-    get() = tournament.fields[selectedField.coerceIn(0, tournament.fieldCount - 1)]
+  val currentField: FieldTimer?
+    get() = selectedField?.let { tournament.fields.getOrNull(it) }
+
+  /**
+   * Cronòmetre que es mostra a l'hero: el pendent si n'hi ha (encara que ja tingui camp triat) o
+   * el del camp seleccionat. `null` vol dir que no hi ha res a cronometrar i s'ofereix crear-ne un.
+   */
+  val heroTimer: FieldTimer?
+    get() = pending ?: currentField
+
+  /** Cert si l'hero mostra un cronòmetre que corre (cal el ticker). */
+  val heroRunning: Boolean
+    get() = heroTimer?.isRunning == true
+
+  /** Cert si algun cronòmetre de la jornada corre (cal el ticker a la pantalla). */
+  val anyRunning: Boolean
+    get() = tournament.fields.any { it.isRunning } || heroRunning
+
+  /** Cert si el botó principal ha d'aturar (o desar el pendent) en lloc de reprendre. */
+  val canStopHero: Boolean
+    get() = when {
+      pending != null -> selectedField != null
+      else -> currentField?.isRunning == true
+    }
+
+  /** Cert si les fletxes tenen algun camp lliure on anar (D-11, D-13). */
+  val hasFreeField: Boolean
+    get() = tournament.freeFields.isNotEmpty()
+
+  /** Cert si hi ha un cronòmetre desat seleccionat que es pot moure amb les fletxes (D-13). */
+  val canMoveTimer: Boolean
+    get() = pending == null && currentField?.hasTimer == true && hasFreeField
 }
 
 /**
@@ -48,11 +87,13 @@ class TimersViewModel(
 
   private val restored = repository.load()
 
+  private val restoredTournament = restored.snapshot.toTournament()
+
   private val _uiState =
     MutableStateFlow(
       TimersUiState(
-        tournament = restored.snapshot.toTournament(),
-        selectedField = 0,
+        tournament = restoredTournament,
+        selectedField = restoredTournament.initialSelection(),
         resetAfterReboot = restored.resetAfterReboot,
         themeMode = repository.loadThemeMode(),
       )
@@ -66,42 +107,61 @@ class TimersViewModel(
     if (restored.resetAfterReboot) repository.save(_uiState.value.tournament)
   }
 
-  /** Selecciona el camp [index] (0-based); fora de rang s'acota. */
-  fun selectField(index: Int) {
-    mutate { state, _ -> state.copy(selectedField = index.coerceIn(0, state.tournament.fieldCount - 1)) }
-  }
-
-  /** Passa al camp següent, ciclant. */
-  fun nextField() {
-    mutate { state, _ -> state.copy(selectedField = (state.selectedField + 1) % state.tournament.fieldCount) }
-  }
-
-  /** Passa al camp anterior, ciclant. */
-  fun previousField() {
-    mutate { state, _ ->
-      val count = state.tournament.fieldCount
-      state.copy(selectedField = (state.selectedField - 1 + count) % count)
-    }
-  }
-
-  /** Engega o atura el cronòmetre del camp seleccionat. */
-  fun toggleCurrent() {
+  /** Crea un cronòmetre nou, ja en marxa i sense camp assignat (D-10). */
+  fun createTimer() {
     mutate { state, now ->
-      state.copy(tournament = state.tournament.toggleField(state.selectedField, now))
+      if (state.tournament.hasPending) return@mutate state
+      state.copy(tournament = state.tournament.createPending(now), selectedField = null)
     }
   }
 
-  /** Engega el cronòmetre del camp seleccionat (idempotent). */
-  fun startCurrent() {
-    mutate { state, now -> state.copy(tournament = state.tournament.startField(state.selectedField, now)) }
+  /**
+   * Selecciona un camp de la llista (D-12). Amb un cronòmetre pendent no fa res: mentre no s'ha
+   * desat, els camps ocupats no es poden triar (D-11).
+   */
+  fun selectField(index: Int) {
+    mutate { state, _ ->
+      val tournament = state.tournament
+      if (tournament.hasPending) return@mutate state
+      val field = tournament.fields.getOrNull(index)
+      if (field?.hasTimer != true) return@mutate state
+      state.copy(selectedField = index)
+    }
   }
 
-  /** Atura el cronòmetre del camp seleccionat (idempotent). */
-  fun stopCurrent() {
-    mutate { state, now -> state.copy(tournament = state.tournament.stopField(state.selectedField, now)) }
+  /**
+   * Fletxa cap endavant: tria el proper camp lliure per al cronòmetre pendent (D-11) o mou el
+   * cronòmetre del camp seleccionat al proper camp lliure (D-13).
+   */
+  fun nextField() = shiftField(step = 1)
+
+  /** Com [nextField], cap enrere. */
+  fun previousField() = shiftField(step = -1)
+
+  /**
+   * Botó principal de l'hero.
+   *
+   * - Amb cronòmetre pendent: desa el seu temps al camp triat (D-11).
+   * - Amb un camp seleccionat: l'atura o el reprèn (D-12).
+   */
+  fun stopOrResume() {
+    mutate { state, now ->
+      val tournament = state.tournament
+      val pending = tournament.pending
+      if (pending != null) {
+        val target = state.selectedField ?: return@mutate state
+        val committed = tournament.commitPending(target, now)
+        if (committed == tournament) state
+        else state.copy(tournament = committed, selectedField = target)
+      } else {
+        val index = state.selectedField ?: return@mutate state
+        if (tournament.fields.getOrNull(index)?.hasTimer != true) return@mutate state
+        state.copy(tournament = tournament.toggleField(index, now))
+      }
+    }
   }
 
-  /** Final de jornada (D-04, D-08): atura els cronòmetres i engega els comptes enrere. */
+  /** Final de jornada (D-04, D-08): atura els cronòmetres i engega els comptes enrere (D-14). */
   fun endDay() {
     mutate { state, now -> state.copy(tournament = state.tournament.endDay(now)) }
   }
@@ -111,19 +171,21 @@ class TimersViewModel(
     mutate { state, _ -> state.copy(tournament = state.tournament.stopCountdown()) }
   }
 
-  /** Posa la jornada a zero (D-02). */
+  /** Posa la jornada a zero (D-02), també el cronòmetre pendent. */
   fun resetDay() {
-    mutate { state, _ -> state.copy(tournament = state.tournament.resetDay(), selectedField = 0) }
+    mutate { state, _ -> state.copy(tournament = state.tournament.resetDay(), selectedField = null) }
   }
 
   /** Ajusta el nombre de camps (1..99) conservant els existents (D-02). */
   fun setFieldCount(count: Int) {
     mutate { state, _ ->
-      val tournament = state.tournament.withFieldCount(count.coerceIn(Tournament.MIN_FIELD_COUNT, Tournament.MAX_FIELD_COUNT))
-      state.copy(
-        tournament = tournament,
-        selectedField = state.selectedField.coerceIn(0, tournament.fieldCount - 1),
-      )
+      val tournament =
+        state.tournament.withFieldCount(
+          count.coerceIn(Tournament.MIN_FIELD_COUNT, Tournament.MAX_FIELD_COUNT)
+        )
+      val selected = state.selectedField?.takeIf { it in 0 until tournament.fieldCount }
+      if (tournament == state.tournament && selected == state.selectedField) state
+      else state.copy(tournament = tournament, selectedField = selected)
     }
   }
 
@@ -143,6 +205,29 @@ class TimersViewModel(
   /** Amaga l'avís de reinici del dispositiu un cop mostrat. */
   fun acknowledgeRebootReset() {
     mutate { state, _ -> state.copy(resetAfterReboot = false) }
+  }
+
+  /**
+   * Mou la tria de camp en el sentit [step] (D-11, D-13).
+   *
+   * Amb un cronòmetre pendent només canvia el camp on es desarà. Amb un cronòmetre ja desat, el
+   * trasllada sencer (i el desa tot seguit): així es corregeix el número de camp equivocat.
+   */
+  private fun shiftField(step: Int) {
+    mutate { state, _ ->
+      val tournament = state.tournament
+      if (tournament.hasPending) {
+        val target = tournament.nextFreeField(from = state.selectedField, step = step)
+          ?: return@mutate state
+        if (target == state.selectedField) state else state.copy(selectedField = target)
+      } else {
+        val from = state.selectedField ?: return@mutate state
+        if (tournament.fields.getOrNull(from)?.hasTimer != true) return@mutate state
+        val target = tournament.nextFreeField(from = from, step = step) ?: return@mutate state
+        val moved = tournament.moveTimer(from, to = target)
+        if (moved == tournament) state else state.copy(tournament = moved, selectedField = target)
+      }
+    }
   }
 
   /**
@@ -168,6 +253,18 @@ class TimersViewModel(
       }
     }
   }
+}
+
+/**
+ * Camp que es mostra en obrir l'app (D-15).
+ *
+ * Amb un cronòmetre pendent no se'n tria cap: s'ha de veure «Camp no seleccionat». Si no, es tria
+ * el primer camp amb cronòmetre (el primer de la llista); una jornada a zero no en tria cap i es
+ * mostra la icona de crear (D-10).
+ */
+private fun Tournament.initialSelection(): Int? {
+  if (hasPending) return null
+  return fields.indexOfFirst { it.hasTimer }.takeIf { it >= 0 }
 }
 
 /** Rellotge de producció: monotònic, compta el son profund i no el mou l'usuari. */

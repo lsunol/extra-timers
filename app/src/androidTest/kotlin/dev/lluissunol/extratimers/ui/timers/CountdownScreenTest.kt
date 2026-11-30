@@ -102,10 +102,9 @@ class CountdownScreenTest {
 
     composeTestRule.onNodeWithText("Nova jornada").performClick()
 
-    // Pantalla principal en estat inicial: hero a 00:00 i cap fila a la llista.
-    composeTestRule.onAllNodesWithText("00:00").assertCountEquals(1)
-    composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(1)
-    composeTestRule.onNodeWithText("Inicia").assertExists()
+    // Pantalla principal en estat inicial: hero de crear (D-10) i cap fila a la llista.
+    composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").assertExists()
+    composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(0)
     composeTestRule.onNodeWithText("Final de jornada").assertExists()
   }
 
@@ -117,8 +116,8 @@ class CountdownScreenTest {
 
     composeTestRule.runOnUiThread { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
 
-    composeTestRule.onAllNodesWithText("00:00").assertCountEquals(1)
-    composeTestRule.onNodeWithText("Inicia").assertExists()
+    composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").assertExists()
+    composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(0)
   }
 
   /**
@@ -196,7 +195,7 @@ class CountdownScreenTest {
         now = 0L,
         onStopCountdown = { onState(state.copy(tournament = state.tournament.stopCountdown())) },
         onNewDay = {
-          onState(state.copy(tournament = state.tournament.resetDay(), selectedField = 0))
+          onState(state.copy(tournament = state.tournament.resetDay(), selectedField = null))
         },
       )
     } else {
@@ -206,8 +205,16 @@ class CountdownScreenTest {
         onSelectField = { onState(state.copy(selectedField = it)) },
         onPreviousField = {},
         onNextField = {},
-        onToggleCurrent = {
-          onState(state.copy(tournament = state.tournament.toggleField(state.selectedField, 0L)))
+        onCreateTimer = {
+          onState(state.copy(tournament = state.tournament.createPending(0L), selectedField = null))
+        },
+        onStopOrResume = {
+          val index = state.selectedField
+          onState(
+            if (state.tournament.hasPending)
+              state.copy(tournament = state.tournament.commitPending(index!!, 0L))
+            else state.copy(tournament = state.tournament.toggleField(index!!, 0L))
+          )
         },
         onEndDay = { onState(state.copy(tournament = state.tournament.endDay(0L))) },
         onResetDay = { onState(state.copy(tournament = state.tournament.resetDay())) },

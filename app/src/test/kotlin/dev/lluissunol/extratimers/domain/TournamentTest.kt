@@ -233,4 +233,130 @@ class TournamentTest {
   fun allFinished_senseRondaActiva_esFals() {
     assertFalse(Tournament().allFinished(clock.now()))
   }
+
+  // ---- v2: crear, assignar i moure el cronòmetre (D-10…D-15) ----
+
+  @Test
+  fun createPending_engegaUnCronometreSenseCamp() {
+    clock.setTo(1_000L)
+    val tournament = Tournament().withFieldCount(3).createPending(clock.now())
+
+    assertTrue(tournament.hasPending)
+    assertTrue(tournament.pending!!.isRunning)
+    assertTrue(tournament.fields.all { !it.hasTimer })
+    assertEquals(listOf(0, 1, 2), tournament.freeFields)
+  }
+
+  @Test
+  fun createPending_esIdempotent() {
+    clock.setTo(1_000L)
+    val once = Tournament().createPending(clock.now())
+    clock.advanceBy(1_000L)
+
+    assertSame(once, once.createPending(clock.now()))
+  }
+
+  @Test
+  fun commitPending_desaElTempsAlCamp_iDeixaDeSerPendent() {
+    clock.setTo(0L)
+    val running = Tournament().withFieldCount(3).createPending(clock.now())
+    clock.advanceBy(2_500L)
+
+    val committed = running.commitPending(2, clock.now())
+
+    assertFalse(committed.hasPending)
+    assertEquals(FieldTimer(accumulatedMs = 2_500L), committed.fields[2])
+    assertTrue(committed.fields[0] == FieldTimer() && committed.fields[1] == FieldTimer())
+  }
+
+  @Test
+  fun commitPending_enUnCampOcupat_noFaRes() {
+    clock.setTo(0L)
+    val tournament =
+      Tournament()
+        .withFieldCount(2)
+        .startField(0, clock.now())
+        .stopField(0, clock.now() + 1_000L)
+        .createPending(clock.now())
+
+    assertSame(tournament, tournament.commitPending(0, clock.now()))
+    assertTrue(tournament.hasPending)
+  }
+
+  @Test
+  fun moveTimer_traslladaElCronometre_iDeixaElCampBuit() {
+    clock.setTo(0L)
+    val running = Tournament().withFieldCount(3).startField(1, clock.now())
+    clock.advanceBy(1_000L)
+
+    val moved = running.moveTimer(from = 1, to = 2)
+
+    assertEquals(FieldTimer(), moved.fields[1])
+    assertEquals(1_000L, moved.fields[2].elapsed(clock.now()))
+    // Segueix corrent: la marca de temps no es toca.
+    assertTrue(moved.fields[2].isRunning)
+  }
+
+  @Test
+  fun moveTimer_aUnCampOcupat_oDesDeUnDeBuit_noFaRes() {
+    clock.setTo(0L)
+    val both =
+      Tournament()
+        .withFieldCount(3)
+        .startField(0, clock.now())
+        .stopField(0, clock.now() + 1_000L)
+        .startField(1, clock.now())
+
+    assertSame(both, both.moveTimer(from = 0, to = 1))
+    assertSame(both, both.moveTimer(from = 2, to = 0))
+  }
+
+  @Test
+  fun nextFreeField_saltaElsOcupatsICicla() {
+    clock.setTo(0L)
+    val tournament =
+      Tournament()
+        .withFieldCount(4)
+        .startField(1, clock.now())
+        .stopField(1, clock.now() + 1_000L)
+
+    assertEquals(0, tournament.nextFreeField(from = null, step = 1))
+    assertEquals(3, tournament.nextFreeField(from = null, step = -1))
+    // Des del 0 cap endavant: l'1 està ocupat, així que va al 2.
+    assertEquals(2, tournament.nextFreeField(from = 0, step = 1))
+    // Des del 3 cap enrere: el 2 és lliure.
+    assertEquals(2, tournament.nextFreeField(from = 3, step = -1))
+  }
+
+  @Test
+  fun nextFreeField_senseCampsLliures_retornaNull() {
+    clock.setTo(0L)
+    val tournament =
+      Tournament()
+        .withFieldCount(2)
+        .startField(0, clock.now())
+        .stopField(0, clock.now() + 1_000L)
+        .startField(1, clock.now())
+
+    assertNull(tournament.nextFreeField(from = 0, step = 1))
+    assertTrue(tournament.freeFields.isEmpty())
+  }
+
+  @Test
+  fun endDay_ambCronometrePendent_noFaRes() {
+    clock.setTo(0L)
+    val tournament = Tournament().withFieldCount(2).createPending(clock.now())
+    clock.advanceBy(1_000L)
+
+    assertSame(tournament, tournament.endDay(clock.now()))
+  }
+
+  @Test
+  fun resetDay_esborraTambeElCronometrePendent() {
+    clock.setTo(0L)
+    val tournament = Tournament().createPending(clock.now())
+
+    assertFalse(tournament.resetDay().hasPending)
+    assertEquals(Tournament(), tournament.resetDay())
+  }
 }
