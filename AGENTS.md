@@ -100,6 +100,12 @@ Projecte (`.agents/skills/`, `skills-lock.json`): `compose-state-and-effects`,
 `mobile-android-design`, `edge-to-edge`, `compose-ui-testing-patterns`, `testing-setup`,
 `lluissunol-apk-signing`, `agp-9-upgrade`. Restaurar les de projecte: `npx skills experimental_install`.
 
+## Versions
+
+Cada versió es marca amb una etiqueta de git `vX.Y.Z` sobre `main` (versió actual: **1.0.0**).
+Registre i com recuperar-ne una: `docs/versions.md`. En tancar una versió, pugeu `versionCode`
+(+1) i `versionName` a `app/build.gradle.kts`, actualitzeu la taula i etiqueteu el commit.
+
 ## Seguiment del projecte
 
 `ai-build-tracking` actiu (slug `extra-timers`). El tancament del MVP el decideix l'usuari.
