@@ -34,6 +34,32 @@ l'organitzador va de camp en camp a xiular el final.
 - **D-09** El xiulet sona amb el **volum multimèdia** (`AudioAttributes.USAGE_MEDIA`), no el d'alarma
   (té prioritat sobre la proposta `USAGE_ALARM` de la skill `android-reliable-timers`).
 
+### v2.0.0 (branca `feature/v2.0.0`; substitueix el flux de D-03)
+
+- **D-10** El cronòmetre es **crea**: a l'inici (i quan no n'hi ha cap de seleccionat) l'hero mostra
+  una icona gran de crear; en prémer-la apareix un crono a 00:00 **aturat i sense camp** (el títol diu
+  «Camp no seleccionat») i el compta l'organitzador amb el botó «Inicia». Quan l'hero ja mostra un
+  cronòmetre, el «+» de la capçalera permet crear-ne un altre. No es pot crear si no queda cap camp
+  lliure: quedaria encallat sense poder-lo assignar.
+- **D-17** A la pantalla de compte enrere hi ha **«Eliminar tots els cronos»**: un botó ple en vermell
+  amb la paperera, sota d'«Atura compte enrere», per sortir de la ronda sense esperar que s'acabi (posa
+  tota la jornada a zero, conservant els camps). Demana confirmació. Quan tots els camps han acabat no
+  surt: el peu ja és «Nova jornada».
+- **D-16** El **reinici de jornada** no és a la capçalera (la paperera al costat del «+» confonia):
+  viu dins de Configuració, en vermell i amb confirmació, i només és accionable si hi ha alguna cosa a
+  reiniciar.
+- **D-11** Les fletxes naveguen **només pels camps lliures** i assignen el camp del crono; «Atura»
+  queda desactivat fins que hi ha camp triat, i en prémer'l es desa el temps en aquell camp.
+- **D-12** Per incrementar el temps d'un camp es toca la seva fila de la llista; llavors el botó
+  principal passa a «Reprèn» (o «Atura» si corre).
+- **D-13** Amb un crono desat seleccionat, les fletxes el **mouen** al següent/anterior camp lliure
+  i ho desen a l'instant (per corregir un número equivocat). Mai a un camp ocupat.
+- **D-14** «Final de jornada» queda desactivat mentre hi ha un crono sense camp.
+- **D-15** El crono sense camp **es desa** (sobreviu a la mort del procés); la selecció de camp no.
+
+Detall d'estats, transicions i fora d'abast: `docs/design/v2-spec.md`. Implementació: `Tournament.pending`,
+`TimersUiState.selectedField: Int?`, codec `extra-timers-state/2` (llegeix també el `/1`).
+
 ## Stack i convencions
 
 - Kotlin + Jetpack Compose + Material 3, una sola Activity, un mòdul `:app`. Projecte creat amb

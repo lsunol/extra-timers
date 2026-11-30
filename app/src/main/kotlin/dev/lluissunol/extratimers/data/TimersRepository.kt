@@ -14,10 +14,13 @@ import dev.lluissunol.extratimers.domain.Tournament
 data class TimersSnapshot(
   val fields: List<FieldTimer> = List(Tournament.DEFAULT_FIELD_COUNT) { FieldTimer() },
   val countdowns: List<Countdown?> = List(Tournament.DEFAULT_FIELD_COUNT) { null },
+  /** Cronòmetre creat sense camp assignat (D-15); `null` si no n'hi ha. */
+  val pending: FieldTimer? = null,
   val bootCount: Int = NO_BOOT_COUNT,
   val wallClockMs: Long = 0L,
 ) {
-  fun toTournament(): Tournament = Tournament(fields = fields, countdowns = countdowns)
+  fun toTournament(): Tournament =
+    Tournament(fields = fields, countdowns = countdowns, pending = pending)
 
   /**
    * Decideix si l'estat desat encara és vàlid: `elapsedRealtime` es reinicia amb el dispositiu, així
@@ -58,6 +61,7 @@ data class TimersSnapshot(
       TimersSnapshot(
         fields = tournament.fields,
         countdowns = tournament.countdowns,
+        pending = tournament.pending,
         bootCount = bootCount,
         wallClockMs = wallClockMs,
       )

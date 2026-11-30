@@ -17,8 +17,13 @@
     <string name="status_finished">Acabat</string>
 
     <!-- Pantalla principal -->
-    <string name="start">Inicia</string>
-    <string name="pause">Atura</string>
+    <string name="create_timer_action">Crea un cronòmetre</string>
+    <string name="field_not_selected">Camp no seleccionat</string>
+    <string name="start_timer">Inicia</string>
+    <string name="no_free_fields">Tots els camps ja tenen cronòmetre</string>
+    <string name="resume">Reprèn</string>
+    <string name="stop_timer">Atura</string>
+    <string name="running">En marxa</string>
     <string name="previous_camp">Camp anterior</string>
     <string name="next_camp">Camp següent</string>
     <string name="end_of_day">Final de jornada</string>
@@ -35,6 +40,10 @@
 
     <!-- Pantalla de compte enrere -->
     <string name="stop_countdown">Atura compte enrere</string>
+    <string name="delete_all_timers">Eliminar tots els cronos</string>
+    <string name="confirm_delete_all_title">Eliminar tots els cronos?</string>
+    <string name="confirm_delete_all_message">S\'atura el compte enrere i es posen tots els temps a zero per començar de nou. Els camps es conserven.</string>
+    <string name="delete">Elimina</string>
     <string name="new_day">Nova jornada</string>
     <string name="all_finished">Tots els camps han acabat</string>
     <!-- Lectura de la fila sencera amb context (TalkBack) -->

@@ -89,6 +89,40 @@ class CountdownScreenTest {
   }
 
   /**
+   * D-17: «Eliminar tots els cronos» permet sortir de la ronda sense esperar que s'acabi. Demana
+   * confirmació i, en acceptar, deixa la jornada a zero (tornant a la pantalla principal).
+   */
+  @Test
+  fun eliminarTotsElsCronos_demanaConfirmacio_iDeixaLaJornadaAZero() {
+    var state by mutableStateOf(jornadaEnMarxa())
+    composeTestRule.setContent { ExtraTimersTheme { App(state, onState = { state = it }) } }
+
+    composeTestRule.onNodeWithText("Eliminar tots els cronos").assertIsDisplayed().performClick()
+    composeTestRule.onNodeWithText("Eliminar tots els cronos?").assertExists()
+
+    // «Cancel·la» no toca res: la ronda segueix.
+    composeTestRule.onNodeWithText("Cancel·la").performClick()
+    assertTrue(state.tournament.countdownRoundActive)
+
+    composeTestRule.onNodeWithText("Eliminar tots els cronos").performClick()
+    composeTestRule.onNodeWithText("Elimina").performClick()
+
+    assertTrue(state.tournament.fields.all { it == FieldTimer() })
+    assertTrue(state.tournament.countdowns.all { it == null })
+    composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").assertExists()
+  }
+
+  /** Quan tots els camps han acabat no hi ha dos botons per al mateix: el vermell no surt. */
+  @Test
+  fun ambTotsElsCampsAcabats_noSurtElBotoDEliminar() {
+    var state by mutableStateOf(jornadaAcabada())
+    composeTestRule.setContent { ExtraTimersTheme { App(state, onState = { state = it }) } }
+
+    composeTestRule.onAllNodesWithText("Eliminar tots els cronos").assertCountEquals(0)
+    composeTestRule.onNodeWithText("Nova jornada").assertIsDisplayed()
+  }
+
+  /**
    * Quan tots els camps han acabat, el peu passa a «Nova jornada» i deixa la jornada a zero: es
    * torna a la pantalla principal amb tots els cronòmetres a 0 i la llista buida.
    */
@@ -102,10 +136,9 @@ class CountdownScreenTest {
 
     composeTestRule.onNodeWithText("Nova jornada").performClick()
 
-    // Pantalla principal en estat inicial: hero a 00:00 i cap fila a la llista.
-    composeTestRule.onAllNodesWithText("00:00").assertCountEquals(1)
-    composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(1)
-    composeTestRule.onNodeWithText("Inicia").assertExists()
+    // Pantalla principal en estat inicial: hero de crear (D-10) i cap fila a la llista.
+    composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").assertExists()
+    composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(0)
     composeTestRule.onNodeWithText("Final de jornada").assertExists()
   }
 
@@ -117,8 +150,8 @@ class CountdownScreenTest {
 
     composeTestRule.runOnUiThread { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
 
-    composeTestRule.onAllNodesWithText("00:00").assertCountEquals(1)
-    composeTestRule.onNodeWithText("Inicia").assertExists()
+    composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").assertExists()
+    composeTestRule.onAllNodesWithText("Camp 1").assertCountEquals(0)
   }
 
   /**
@@ -196,7 +229,7 @@ class CountdownScreenTest {
         now = 0L,
         onStopCountdown = { onState(state.copy(tournament = state.tournament.stopCountdown())) },
         onNewDay = {
-          onState(state.copy(tournament = state.tournament.resetDay(), selectedField = 0))
+          onState(state.copy(tournament = state.tournament.resetDay(), selectedField = null))
         },
       )
     } else {
@@ -206,8 +239,24 @@ class CountdownScreenTest {
         onSelectField = { onState(state.copy(selectedField = it)) },
         onPreviousField = {},
         onNextField = {},
-        onToggleCurrent = {
-          onState(state.copy(tournament = state.tournament.toggleField(state.selectedField, 0L)))
+        onCreateTimer = {
+          onState(state.copy(tournament = state.tournament.createPending(), selectedField = null))
+        },
+        onStopOrResume = {
+          val current = state.tournament
+          val index = state.selectedField
+          val pending = current.pending
+          onState(
+            when {
+              pending != null && !pending.isRunning ->
+                state.copy(tournament = current.startPending(0L))
+              pending != null && index != null ->
+                state.copy(tournament = current.commitPending(index, 0L))
+              !current.hasPending && index != null ->
+                state.copy(tournament = current.toggleField(index, 0L))
+              else -> state
+            }
+          )
         },
         onEndDay = { onState(state.copy(tournament = state.tournament.endDay(0L))) },
         onResetDay = { onState(state.copy(tournament = state.tournament.resetDay())) },

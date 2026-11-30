@@ -13,6 +13,14 @@ data class FieldTimer(
   val isRunning: Boolean
     get() = runningSince != null
 
+  /**
+   * Cert si aquest camp ja té un cronòmetre: corre o té temps desat (D-11).
+   *
+   * És el criteri d'«ocupat»: un camp amb el cronòmetre a 00:00 i aturat torna a estar lliure.
+   */
+  val hasTimer: Boolean
+    get() = isRunning || accumulatedMs > 0
+
   /** Temps acumulat més el tram que corre, a l'instant [now]. */
   fun elapsed(now: Long): Long = accumulatedMs + (runningSince?.let { now - it } ?: 0L)
 

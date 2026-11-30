@@ -25,6 +25,7 @@ Construir l'APK d'una versió antiga: `git switch -c v1.0.0-copia v1.0.0 && ./gr
 
 | Versió | Data | Etiqueta | Contingut |
 |---|---|---|---|
+| **2.0.0** | 2026-11-30 | `v2.0.0` (branca `feature/v2.0.0`) | Cronòmetre que **es crea** i s'assigna a un camp: icona gran de crear, «Inicia» manual, fletxes que només passen per camps lliures, «Reprèn» des de la llista i fletxes que mouen el crono per corregir el número (D-10…D-15). Reinici de jornada a Configuració (D-16) i «Eliminar tots els cronos» al compte enrere (D-17). `versionCode` 2. |
 | **1.0.0** | 2026-11-30 | `v1.0.0` | MVP complet: camp actual amb fletxes, cronòmetre d'extra amb play/pausa, configuració de camps (nom, −/+, paperera, afegir), final de jornada amb compte enrere simultani ordenat per final, xiulet amb volum multimèdia, pantalla sempre encesa i servei en primer pla (D-05). Tema Sistema/Clar/Fosc. `D-01`…`D-09`. |
 
 ## Properes versions
