@@ -60,19 +60,35 @@ class MainScreenTest {
     composeTestRule.onNodeWithText("Final de jornada").assertIsNotEnabled()
   }
 
-  /** D-10 i D-11: crear engega el crono sense camp; «Atura» no es pot prémer fins triar-ne un. */
+  /**
+   * D-10: crear deixa el cronòmetre a 00:00 i aturat, amb el botó «Inicia»; no compta fins que es
+   * prem. Mentre no té camp, «Atura» no existeix (el botó encara és «Inicia»).
+   */
   @Test
-  fun crearCronometre_senseCamp_mostraElCompteINoDeixaDesar() {
+  fun crearCronometre_senseCamp_deixaElCompteAturat() {
     mostraPantalla(List(3) { FieldTimer() })
 
     composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").performClick()
 
     composeTestRule.onNodeWithText("Camp no seleccionat").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Tria el camp amb les fletxes").assertIsDisplayed()
-    composeTestRule.onAllNodesWithText("00:05").assertCountEquals(1)
-    composeTestRule.onNodeWithText("Atura").assertIsNotEnabled()
-    // El «+» de la capçalera no pot crear-ne un altre mentre aquest no tingui camp.
+    composeTestRule.onNodeWithText("Prem «Inicia» per començar a comptar").assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("00:00").assertCountEquals(1)
+    composeTestRule.onNodeWithText("Inicia").assertIsEnabled()
+    composeTestRule.onNodeWithText("Atura").assertDoesNotExist()
+    // El «+» de la capçalera no pot crear-ne un altre mentre aquest no estigui desat.
     composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").assertIsNotEnabled()
+  }
+
+  /** Un cop «Inicia», ja comptaria i el botó passa a «Atura», que encara no es pot prémer. */
+  @Test
+  fun iniciarElCronometreNou_elPosaEnMarxa_iDemanaCampPerDesar() {
+    mostraPantalla(List(3) { FieldTimer() })
+    composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").performClick()
+
+    composeTestRule.onNodeWithText("Inicia").performClick()
+
+    composeTestRule.onNodeWithText("Atura").assertIsNotEnabled()
+    composeTestRule.onNodeWithText("Tria el camp amb les fletxes").assertIsDisplayed()
   }
 
   /** D-11: les fletxes assignen el camp i, en aturar, el crono apareix a la llista. */
@@ -80,6 +96,7 @@ class MainScreenTest {
   fun assignarAmbLesFletxes_iDesar_elCampApareixALlista() {
     mostraPantalla(List(3) { FieldTimer() })
     composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").performClick()
+    composeTestRule.onNodeWithText("Inicia").performClick()
 
     composeTestRule.onNodeWithContentDescription("Camp següent").performClick()
     composeTestRule.onNodeWithText("Camp 1").assertExists()
@@ -100,7 +117,7 @@ class MainScreenTest {
 
     // El camp 1 (0) està ocupat i seleccionat: el nou crono ha d'anar a un altre camp.
     composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").performClick()
-    composeTestRule.onNodeWithText("Tria el camp amb les fletxes").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Inicia").performClick()
     composeTestRule.onNodeWithContentDescription("Camp següent").performClick()
 
     composeTestRule.onNodeWithText("Camp 2").assertExists()
@@ -213,30 +230,33 @@ class MainScreenTest {
   }
 
   /**
-   * La paperera de la capçalera (a l'esquerra de la roda dentada) només és accionable quan hi ha
-   * alguna cosa a reiniciar; el text «Reinicia jornada» ja no és visible enlloc.
+   * La paperera de la capçalera s'ha tret (confonia al costat del «+»): el reinici de jornada és a
+   * Configuració i queda desactivat quan no hi ha res a reiniciar.
    */
   @Test
-  fun laPapereraEstaDesactivadaSenseActivitat() {
+  fun elReiniciDeJornada_esAConfiguracio_idesactivatSenseActivitat() {
     mostraPantalla(List(3) { FieldTimer() })
 
-    composeTestRule.onNodeWithContentDescription("Reinicia jornada").assertIsNotEnabled()
     composeTestRule.onAllNodesWithText("Reinicia jornada").assertCountEquals(0)
+    composeTestRule.onNodeWithContentDescription("Reinicia jornada").assertDoesNotExist()
+
+    composeTestRule.onNodeWithContentDescription("Configuració").performClick()
+    composeTestRule.onNodeWithText("Reinicia jornada").assertIsNotEnabled()
   }
 
-  /** Amb un camp amb temps, la paperera s'activa i obre el diàleg de confirmació de reinici. */
+  /** Amb un camp amb temps, el reinici s'activa i obre el diàleg de confirmació. */
   @Test
-  fun laPapereraSActivaAmbTempsIObreLaConfirmacio() {
+  fun elReiniciDeJornada_actiuObreLaConfirmacio() {
     mostraPantalla(listOf(FieldTimer(accumulatedMs = 30_000L), FieldTimer()))
 
-    composeTestRule.onNodeWithContentDescription("Reinicia jornada").assertIsEnabled().performClick()
+    composeTestRule.onNodeWithContentDescription("Configuració").performClick()
+    composeTestRule.onNodeWithText("Reinicia jornada").assertIsEnabled().performClick()
     composeTestRule.onNodeWithText("Reiniciar la jornada?").assertExists()
 
     composeTestRule.onNodeWithText("Reinicia").performClick()
-    // Jornada a zero: cap temps, hero de crear i la paperera torna a quedar apagada.
+    // Jornada a zero: cap temps i l'hero torna a la icona de crear.
     composeTestRule.onAllNodesWithText("00:30").assertCountEquals(0)
     composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").assertExists()
-    composeTestRule.onNodeWithContentDescription("Reinicia jornada").assertIsNotEnabled()
   }
 
   /** Amb un camp amb temps, l'hero en mostra el temps i la llista només els camps amb cronòmetre. */
@@ -394,14 +414,19 @@ class MainScreenTest {
       onPreviousField = { shift(-1) },
       onNextField = { shift(1) },
       onCreateTimer = {
-        state = state.copy(tournament = state.tournament.createPending(0L), selectedField = null)
+        state = state.copy(tournament = state.tournament.createPending(), selectedField = null)
       },
       onStopOrResume = {
         val current = state.tournament
         val index = state.selectedField
+        val pending = current.pending
         state =
           when {
-            current.hasPending && index != null ->
+            pending != null && !pending.isRunning ->
+              // Es posa en marxa a 0 perquè, amb l'instant fix, el temps aparegui com el d'una
+              // estona comptant (5 s) igual que amb el rellotge real.
+              state.copy(tournament = current.startPending(0L))
+            pending != null && index != null ->
               state.copy(tournament = current.commitPending(index, NOW), selectedField = index)
             !current.hasPending && index != null ->
               state.copy(tournament = current.toggleField(index, NOW))

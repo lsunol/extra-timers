@@ -93,7 +93,7 @@ class TimersCodecTest {
   @Test
   fun encodeIDecode_conservenElCronometrePendent() {
     clock.setTo(1_000L)
-    val withPending = tournament.createPending(clock.now())
+    val withPending = tournament.createPending().startPending(clock.now())
 
     val restored = desaIRestaura(withPending)
 
@@ -124,7 +124,7 @@ class TimersCodecTest {
 
   @Test
   fun decode_ambCronometrePendent_trencat_retornaNull() {
-    val raw = TimersCodec.encode(TimersSnapshot.fromTournament(tournament.createPending(1_000L), 3, 0L))
+    val raw = TimersCodec.encode(TimersSnapshot.fromTournament(tournament.createPending().startPending(1_000L), 3, 0L))
 
     // Globals amb el cronòmetre pendent a mitges (falta el `runningSince`).
     assertNull(TimersCodec.decode(raw.replaceFirst("3 3 0 0 1000", "3 3 0 0")))

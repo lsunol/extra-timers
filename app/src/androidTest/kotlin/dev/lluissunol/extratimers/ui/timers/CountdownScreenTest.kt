@@ -206,14 +206,22 @@ class CountdownScreenTest {
         onPreviousField = {},
         onNextField = {},
         onCreateTimer = {
-          onState(state.copy(tournament = state.tournament.createPending(0L), selectedField = null))
+          onState(state.copy(tournament = state.tournament.createPending(), selectedField = null))
         },
         onStopOrResume = {
+          val current = state.tournament
           val index = state.selectedField
+          val pending = current.pending
           onState(
-            if (state.tournament.hasPending)
-              state.copy(tournament = state.tournament.commitPending(index!!, 0L))
-            else state.copy(tournament = state.tournament.toggleField(index!!, 0L))
+            when {
+              pending != null && !pending.isRunning ->
+                state.copy(tournament = current.startPending(0L))
+              pending != null && index != null ->
+                state.copy(tournament = current.commitPending(index, 0L))
+              !current.hasPending && index != null ->
+                state.copy(tournament = current.toggleField(index, 0L))
+              else -> state
+            }
           )
         },
         onEndDay = { onState(state.copy(tournament = state.tournament.endDay(0L))) },

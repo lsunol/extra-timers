@@ -10,8 +10,8 @@ data class Tournament(
   val fields: List<FieldTimer> = List(DEFAULT_FIELD_COUNT) { FieldTimer() },
   val countdowns: List<Countdown?> = List(DEFAULT_FIELD_COUNT) { null },
   /**
-   * Cronòmetre creat i encara sense camp assignat (D-10, D-15): corre des que es crea i, en
-   * aturar-lo, el temps es desa al camp triat (D-11).
+   * Cronòmetre creat i encara sense camp assignat (D-10, D-15): es crea aturat a zero, l'engega
+   * l'organitzador i, en aturar-lo, el temps es desa al camp triat (D-11).
    */
   val pending: FieldTimer? = null,
 ) {
@@ -104,11 +104,18 @@ data class Tournament(
   }
 
   /**
-   * Crea el cronòmetre pendent, ja en marxa (D-10). Idempotent: si ja n'hi ha un, no en crea cap
-   * més (només se'n pot crear un alhora) i retorna aquest mateix estat.
+   * Crea el cronòmetre pendent, **aturat a zero** (D-10): qui decideix començar a comptar és
+   * l'organitzador, amb el botó «Inicia». Idempotent: si ja n'hi ha un, no en crea cap més (només
+   * se'n pot crear un alhora) i retorna aquest mateix estat.
    */
-  fun createPending(now: Long): Tournament =
-    if (hasPending) this else copy(pending = FieldTimer(runningSince = now))
+  fun createPending(): Tournament = if (hasPending) this else copy(pending = FieldTimer())
+
+  /** Engega el cronòmetre pendent (idempotent). */
+  fun startPending(now: Long): Tournament {
+    val timer = pending ?: return this
+    val started = timer.start(now)
+    return if (started == timer) this else copy(pending = started)
+  }
 
   /**
    * Atura el cronòmetre pendent i en desa el temps al camp [index] (D-11).

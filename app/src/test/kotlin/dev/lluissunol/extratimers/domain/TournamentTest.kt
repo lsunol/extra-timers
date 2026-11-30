@@ -236,30 +236,52 @@ class TournamentTest {
 
   // ---- v2: crear, assignar i moure el cronòmetre (D-10…D-15) ----
 
+  /** D-10: crear deixa el cronòmetre a 00:00 i aturat; el posa en marxa l'organitzador. */
   @Test
-  fun createPending_engegaUnCronometreSenseCamp() {
+  fun createPending_creaElCronometreAturat() {
     clock.setTo(1_000L)
-    val tournament = Tournament().withFieldCount(3).createPending(clock.now())
+    val tournament = Tournament().withFieldCount(3).createPending()
 
     assertTrue(tournament.hasPending)
-    assertTrue(tournament.pending!!.isRunning)
+    assertFalse(tournament.pending!!.isRunning)
+    assertEquals(0L, tournament.pending!!.elapsed(clock.now()))
     assertTrue(tournament.fields.all { !it.hasTimer })
     assertEquals(listOf(0, 1, 2), tournament.freeFields)
   }
 
   @Test
-  fun createPending_esIdempotent() {
+  fun startPending_lEngega_iEsIdempotent() {
     clock.setTo(1_000L)
-    val once = Tournament().createPending(clock.now())
-    clock.advanceBy(1_000L)
+    val created = Tournament().withFieldCount(2).createPending()
 
-    assertSame(once, once.createPending(clock.now()))
+    val running = created.startPending(clock.now())
+    clock.advanceBy(500L)
+
+    assertTrue(running.pending!!.isRunning)
+    assertEquals(500L, running.pending!!.elapsed(clock.now()))
+    assertSame(running, running.startPending(clock.now()))
+    assertTrue(created.pending!!.isRunning.not())
+  }
+
+  @Test
+  fun startPending_senseCronometrePendent_noFaRes() {
+    val tournament = Tournament().withFieldCount(2)
+
+    assertSame(tournament, tournament.startPending(clock.now()))
+  }
+
+  @Test
+  fun createPending_esIdempotent() {
+    val once = Tournament().createPending()
+    val running = once.startPending(1_000L)
+
+    assertSame(running, running.createPending())
   }
 
   @Test
   fun commitPending_desaElTempsAlCamp_iDeixaDeSerPendent() {
     clock.setTo(0L)
-    val running = Tournament().withFieldCount(3).createPending(clock.now())
+    val running = Tournament().withFieldCount(3).createPending().startPending(clock.now())
     clock.advanceBy(2_500L)
 
     val committed = running.commitPending(2, clock.now())
@@ -273,7 +295,7 @@ class TournamentTest {
   @Test
   fun commitPending_ambZeroMilisegons_elCampQuedaOcupat() {
     clock.setTo(1_000L)
-    val tournament = Tournament().withFieldCount(2).createPending(clock.now())
+    val tournament = Tournament().withFieldCount(2).createPending()
 
     val committed = tournament.commitPending(0, clock.now())
 
@@ -289,7 +311,7 @@ class TournamentTest {
         .withFieldCount(2)
         .startField(0, clock.now())
         .stopField(0, clock.now() + 1_000L)
-        .createPending(clock.now())
+        .createPending()
 
     assertSame(tournament, tournament.commitPending(0, clock.now()))
     assertTrue(tournament.hasPending)
@@ -357,7 +379,7 @@ class TournamentTest {
   @Test
   fun endDay_ambCronometrePendent_noFaRes() {
     clock.setTo(0L)
-    val tournament = Tournament().withFieldCount(2).createPending(clock.now())
+    val tournament = Tournament().withFieldCount(2).createPending().startPending(clock.now())
     clock.advanceBy(1_000L)
 
     assertSame(tournament, tournament.endDay(clock.now()))
@@ -366,7 +388,7 @@ class TournamentTest {
   @Test
   fun resetDay_esborraTambeElCronometrePendent() {
     clock.setTo(0L)
-    val tournament = Tournament().createPending(clock.now())
+    val tournament = Tournament().createPending()
 
     assertFalse(tournament.resetDay().hasPending)
     assertEquals(Tournament(), tournament.resetDay())

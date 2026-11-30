@@ -37,9 +37,13 @@ l'organitzador va de camp en camp a xiular el final.
 ### v2.0.0 (branca `feature/v2.0.0`; substitueix el flux de D-03)
 
 - **D-10** El cronòmetre es **crea**: a l'inici (i quan no n'hi ha cap de seleccionat) l'hero mostra
-  una icona gran de crear; en prémer-la arrenca un crono a 00:00 **sense camp**, i el títol diu
-  «Camp no seleccionat». Quan l'hero ja mostra un cronòmetre, el «+» de la capçalera permet crear-ne
-  un altre. No es pot crear si no queda cap camp lliure: quedaria encallat sense poder-lo assignar.
+  una icona gran de crear; en prémer-la apareix un crono a 00:00 **aturat i sense camp** (el títol diu
+  «Camp no seleccionat») i el compta l'organitzador amb el botó «Inicia». Quan l'hero ja mostra un
+  cronòmetre, el «+» de la capçalera permet crear-ne un altre. No es pot crear si no queda cap camp
+  lliure: quedaria encallat sense poder-lo assignar.
+- **D-16** El **reinici de jornada** no és a la capçalera (la paperera al costat del «+» confonia):
+  viu dins de Configuració, en vermell i amb confirmació, i només és accionable si hi ha alguna cosa a
+  reiniciar.
 - **D-11** Les fletxes naveguen **només pels camps lliures** i assignen el camp del crono; «Atura»
   queda desactivat fins que hi ha camp triat, i en prémer'l es desa el temps en aquell camp.
 - **D-12** Per incrementar el temps d'un camp es toca la seva fila de la llista; llavors el botó

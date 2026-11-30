@@ -7,8 +7,9 @@ comptar sense haver triat camp i corregir el número si l'organitzador s'ha equi
 ## Decisions (vinculants)
 
 - **D-10 — Crear.** En arrencar la jornada (o després d'un reinici) l'hero no mostra cap camp: hi ha
-  una icona gran de «crear» que, en prémer-la, engega un cronòmetre a 00:00 que ja compta. L'hero no
-  té cap camp assignat i el títol diu «Camp no seleccionat».
+  una icona gran de «crear» que, en prémer-la, deixa un cronòmetre a 00:00 **aturat** i sense camp.
+  No compta fins que l'organitzador prem «Inicia»: primer es crea, després es decideix quan comença.
+  Mentre no té camp, el títol diu «Camp no seleccionat».
 - **D-10b — Sense camp lliure no es crea.** Un cronòmetre sense cap camp on anar no es pot aturar ni
   desar: deixaria l'organitzador encallat. El «+» i la icona gran es desactiven quan tots els camps
   tenen cronòmetre (o hi ha un pendent), i l'hero ho explica.
@@ -37,6 +38,7 @@ entre tots els camps, sinó per assignar o moure el cronòmetre actual.
 | Estat | Títol | Botó principal | Fletxes |
 |---|---|---|---|
 | Cap cronòmetre | (icona gran de crear) | «Crea un cronòmetre» | amagades |
+| Crono nou aturat | «Camp no seleccionat» | «Inicia» | només camps lliures |
 | Cap camp lliure | (o «Camp no seleccionat») | desactivat | amagades |
 | Sense camp | «Camp no seleccionat» | «Atura» desactivat | només camps lliures |
 | Amb camp (sense desar) | «Camp N» | «Atura» | mouen l'assignació |
@@ -52,6 +54,6 @@ camps) no canvia.
 
 ## Fora d'abast (per a una altra iteració)
 
-- Esborrar un cronòmetre sol: només hi ha el reinici de jornada (la paperera de la capçalera).
+- Esborrar un cronòmetre sol: només hi ha el reinici de jornada (dins de Configuració, D-16).
 - Descartar un cronòmetre acabat de crear sense assignar-lo (ara mateix cal assignar-lo i reiniciar).
 - Noms de camp (D-02 els preveu, però encara no s'implementen).

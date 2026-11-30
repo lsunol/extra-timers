@@ -58,12 +58,15 @@ data class TimersUiState(
   val anyRunning: Boolean
     get() = tournament.fields.any { it.isRunning } || heroRunning
 
-  /** Cert si el botó principal ha d'aturar (o desar el pendent) en lloc de reprendre. */
+  /** Cert si el botó principal ha de començar a comptar (crono nou o camp aturat). */
+  val heroCanStart: Boolean
+    get() = tournament.pending?.let { !it.isRunning }
+      ?: (currentField?.let { it.hasTimer && !it.isRunning } == true)
+
+  /** Cert si el botó principal ha d'aturar (o desar el pendent) en lloc de començar. */
   val canStopHero: Boolean
-    get() = when {
-      pending != null -> selectedField != null
-      else -> currentField?.isRunning == true
-    }
+    get() = tournament.pending?.let { it.isRunning && selectedField != null }
+      ?: (currentField?.isRunning == true)
 
   /** Cert si les fletxes tenen algun camp lliure on anar (D-11, D-13). */
   val hasFreeField: Boolean
@@ -118,9 +121,9 @@ class TimersViewModel(
    * l'organitzador encallat (ni «Atura», ni fletxes, ni «Final de jornada»).
    */
   fun createTimer() {
-    mutate { state, now ->
+    mutate { state, _ ->
       if (!state.canCreate) return@mutate state
-      state.copy(tournament = state.tournament.createPending(now), selectedField = null)
+      state.copy(tournament = state.tournament.createPending(), selectedField = null)
     }
   }
 
@@ -150,14 +153,17 @@ class TimersViewModel(
   /**
    * Botó principal de l'hero.
    *
-   * - Amb cronòmetre pendent: desa el seu temps al camp triat (D-11).
+   * - Amb cronòmetre pendent aturat: el fa comptar (D-10: no arrenca sol en crear-lo).
+   * - Amb cronòmetre pendent en marxa: desa el seu temps al camp triat (D-11).
    * - Amb un camp seleccionat: l'atura o el reprèn (D-12).
    */
   fun stopOrResume() {
     mutate { state, now ->
       val tournament = state.tournament
       val pending = tournament.pending
-      if (pending != null) {
+      if (pending != null && !pending.isRunning) {
+        state.copy(tournament = tournament.startPending(now))
+      } else if (pending != null) {
         val target = state.selectedField ?: return@mutate state
         val committed = tournament.commitPending(target, now)
         if (committed == tournament) state

@@ -100,17 +100,34 @@ class TimersViewModelTest {
   }
 
   @Test
-  fun createTimer_engegaElCronometre_senseCamp_iElDesa() {
+  fun createTimer_creaElCronometreAturat_senseCamp_iElDesa() {
     clock.setTo(1_000L)
 
     viewModel.createTimer()
 
     val state = viewModel.uiState.value
-    assertTrue(state.pending?.isRunning == true)
+    assertTrue(state.pending != null)
+    assertFalse(state.heroRunning)
+    assertTrue(state.heroCanStart)
     assertNull(state.selectedField)
-    assertTrue(state.heroRunning)
     assertFalse(state.canStopHero)
     assertTrue(repository.saved.last().hasPending)
+  }
+
+  /** D-10: el cronòmetre nou no compta fins que l'organitzador no prem «Inicia». */
+  @Test
+  fun stopOrResume_ambCronometrePendentAturat_lEngega() {
+    clock.setTo(1_000L)
+    viewModel.createTimer()
+
+    viewModel.stopOrResume()
+
+    assertTrue(viewModel.uiState.value.heroRunning)
+    assertEquals(0L, viewModel.uiState.value.pending?.elapsed(clock.now()))
+    clock.advanceBy(2_000L)
+    assertEquals(2_000L, viewModel.uiState.value.pending?.elapsed(clock.now()))
+    // Engegar-lo no el desa enlloc: encara no té camp.
+    assertNull(viewModel.uiState.value.selectedField)
   }
 
   /** Sense cap camp lliure, crear un cronòmetre deixaria l'organitzador encallat (revisió v2). */
@@ -138,17 +155,18 @@ class TimersViewModelTest {
   fun createTimer_esIdempotent() {
     clock.setTo(0L)
     viewModel.createTimer()
+    viewModel.stopOrResume()
     clock.advanceBy(1_000L)
     viewModel.createTimer()
 
     assertEquals(1_000L, viewModel.uiState.value.pending?.elapsed(clock.now()))
+    assertTrue(viewModel.uiState.value.heroRunning)
   }
 
   /** D-11: les fletxes només passen per camps lliures i salten els que ja tenen cronòmetre. */
   @Test
   fun fletxes_ambPendent_trienElProperCampLliure() {
     viewModel.createTimer()
-    viewModel.stopOrResume() // sense camp no fa res: continua pendent
     assertNull(viewModel.uiState.value.selectedField)
 
     viewModel.nextField()
@@ -161,13 +179,15 @@ class TimersViewModelTest {
     assertEquals(0, viewModel.uiState.value.selectedField)
   }
 
+  /** En marxa i sense camp, «Atura» no ha de fer res: no hi ha on desar el temps (D-11). */
   @Test
-  fun stopOrResume_ambPendent_senseCamp_noFaRes() {
+  fun stopOrResume_ambPendentEnMarxaISenseCamp_noFaRes() {
     clock.setTo(0L)
     viewModel.createTimer()
+    viewModel.stopOrResume() // Inicia
     clock.advanceBy(2_000L)
 
-    viewModel.stopOrResume()
+    viewModel.stopOrResume() // Atura, sense camp
 
     val state = viewModel.uiState.value
     assertTrue(state.pending?.isRunning == true)
@@ -182,9 +202,10 @@ class TimersViewModelTest {
     viewModel.nextField()
     viewModel.nextField()
     viewModel.nextField()
+    viewModel.stopOrResume() // Inicia
     clock.advanceBy(3_000L)
 
-    viewModel.stopOrResume()
+    viewModel.stopOrResume() // Atura i desa
 
     val state = viewModel.uiState.value
     assertNull(state.pending)
@@ -288,6 +309,7 @@ class TimersViewModelTest {
   fun endDay_ambCronometrePendent_noFaRes() {
     clock.setTo(0L)
     viewModel.createTimer()
+    viewModel.stopOrResume() // Inicia
     clock.advanceBy(2_000L)
 
     viewModel.endDay()
@@ -301,8 +323,9 @@ class TimersViewModelTest {
     clock.setTo(0L)
     viewModel.createTimer()
     viewModel.nextField()
+    viewModel.stopOrResume() // Inicia
     clock.advanceBy(2_000L)
-    viewModel.stopOrResume() // desa el camp 0
+    viewModel.stopOrResume() // Atura i desa al camp 0
 
     viewModel.endDay()
 
@@ -416,8 +439,9 @@ class TimersViewModelTest {
     var guard = 0
     while (viewModel.uiState.value.selectedField != index && guard++ < 200) viewModel.nextField()
     assertEquals(index, viewModel.uiState.value.selectedField)
+    viewModel.stopOrResume() // Inicia
     clock.advanceBy(ms)
-    viewModel.stopOrResume()
+    viewModel.stopOrResume() // Atura i desa
     assertEquals(index, viewModel.uiState.value.selectedField)
   }
 }

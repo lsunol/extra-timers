@@ -172,9 +172,7 @@ internal fun MainContent(
       Column(Modifier.fillMaxSize()) {
         Header(
           onSettingsClick = { showSettingsDialog = true },
-          onResetClick = { showResetDialog = true },
           onCreateClick = onCreateTimer,
-          resetEnabled = canReset,
           showCreate = state.heroTimer != null,
           createEnabled = state.canCreate,
           compact = true,
@@ -217,9 +215,7 @@ internal fun MainContent(
         Column(Modifier.fillMaxSize().padding(bottom = END_OF_DAY_HEIGHT + FOOTER_GAP)) {
           Header(
             onSettingsClick = { showSettingsDialog = true },
-            onResetClick = { showResetDialog = true },
             onCreateClick = onCreateTimer,
-            resetEnabled = canReset,
             showCreate = state.heroTimer != null,
             createEnabled = state.canCreate,
             compact = dense,
@@ -303,6 +299,11 @@ internal fun MainContent(
     SettingsDialog(
       fieldCount = tournament.fieldCount,
       themeMode = state.themeMode,
+      canReset = canReset,
+      onResetClick = {
+        showSettingsDialog = false
+        showResetDialog = true
+      },
       onDismiss = { showSettingsDialog = false },
       onConfirm = { count, themeMode ->
         showSettingsDialog = false
@@ -320,23 +321,20 @@ private fun Tournament.fieldsWithTimer(now: Long): List<Int> =
   }
 
 /**
- * Capçalera: icona de l'app, nom, botó de crear cronòmetre, paperera de reinici de jornada i accés a
- * la configuració (la roda dentada obre el diàleg del nombre de camps, D-02).
+ * Capçalera: icona de l'app, nom, botó de crear cronòmetre i accés a la configuració (la roda
+ * dentada obre el diàleg del nombre de camps, D-02, i del reinici de jornada).
  *
- * La paperera va immediatament a l'esquerra de la roda dentada (mateixa fila, alineació dreta) i
- * queda apagada quan no hi ha res a reiniciar ([resetEnabled]): així no sembla una acció morta i
- * no cal amagar-la ni afegir-hi text.
+ * La paperera que hi havia a la dreta s'ha tret (confonia al costat del «+»): el reinici de jornada
+ * viu dins de Configuració, que és on va una acció destructiva.
  *
  * El «+» de crear només surt quan l'hero ja mostra un cronòmetre ([showCreate]): quan l'hero és buit,
  * la icona gran d'aquell mateix hero és l'acció, i no n'hi ha d'haver dues d'iguals (D-10). Es
- * desactiva mentre hi ha un cronòmetre sense camp ([createEnabled]).
+ * desactiva quan no es pot crear res ([createEnabled]).
  */
 @Composable
 private fun Header(
   onSettingsClick: () -> Unit,
-  onResetClick: () -> Unit,
   onCreateClick: () -> Unit,
-  resetEnabled: Boolean,
   showCreate: Boolean,
   createEnabled: Boolean,
   modifier: Modifier = Modifier,
@@ -375,21 +373,6 @@ private fun Header(
           modifier = Modifier.size(24.dp),
         )
       }
-    }
-    IconButton(
-      onClick = onResetClick,
-      enabled = resetEnabled,
-      colors =
-        IconButtonDefaults.iconButtonColors(
-          contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-          disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-        ),
-    ) {
-      Icon(
-        painter = painterResource(R.drawable.ic_delete),
-        contentDescription = stringResource(R.string.reset_day),
-        modifier = Modifier.size(24.dp),
-      )
     }
     IconButton(onClick = onSettingsClick) {
       Icon(
@@ -535,9 +518,24 @@ private fun heroTitle(state: TimersUiState): String =
 @Composable
 private fun heroHint(state: TimersUiState): String? =
   when {
-    state.pending == null || state.selectedField != null -> null
+    state.pending == null -> null
+    // Encara no corre: el que cal és engegar-lo (D-10); el camp es tria després, mentre compta.
+    state.pending?.isRunning == false -> stringResource(R.string.start_hint)
+    state.selectedField != null -> null
     state.hasFreeField -> stringResource(R.string.assign_hint)
     else -> stringResource(R.string.no_free_fields)
+  }
+
+/**
+ * Text del botó principal: «Inicia» per a un cronòmetre nou encara aturat, «Reprèn» per a un camp
+ * que ja té temps i «Atura» per a qualsevol que estigui corrent (D-10, D-12).
+ */
+@StringRes
+private fun heroLabelRes(state: TimersUiState, running: Boolean): Int =
+  when {
+    running -> R.string.stop_timer
+    state.pending != null -> R.string.start_timer
+    else -> R.string.resume
   }
 
 /** Cert si les fletxes tenen sentit: hi ha un cronòmetre i algun camp lliure on anar. */
@@ -704,9 +702,9 @@ private fun FullHero(
     )
     Spacer(Modifier.height(if (dense) 10.dp else 16.dp))
     HeroMainButton(
-      labelRes = if (running || pending) R.string.stop_timer else R.string.resume,
-      iconRes = if (running || pending) R.drawable.ic_pause else R.drawable.ic_play,
-      enabled = state.canStopHero || (!pending && timer.hasTimer),
+      labelRes = heroLabelRes(state, running),
+      iconRes = if (running) R.drawable.ic_pause else R.drawable.ic_play,
+      enabled = state.heroCanStart || state.canStopHero,
       onClick = onStopOrResume,
       height = if (dense) 56.dp else 64.dp,
       fontSize = if (dense) 18.sp else 20.sp,
@@ -767,9 +765,9 @@ private fun CompactHero(
     )
     Spacer(Modifier.height(6.dp))
     HeroMainButton(
-      labelRes = if (running || pending) R.string.stop_timer else R.string.resume,
-      iconRes = if (running || pending) R.drawable.ic_pause else R.drawable.ic_play,
-      enabled = state.canStopHero || (!pending && timer.hasTimer),
+      labelRes = heroLabelRes(state, running),
+      iconRes = if (running) R.drawable.ic_pause else R.drawable.ic_play,
+      enabled = state.heroCanStart || state.canStopHero,
       onClick = onStopOrResume,
       height = 56.dp,
       fontSize = 18.sp,
@@ -949,6 +947,8 @@ private fun EndOfDayButton(
 private fun SettingsDialog(
   fieldCount: Int,
   themeMode: ThemeMode,
+  canReset: Boolean,
+  onResetClick: () -> Unit,
   onDismiss: () -> Unit,
   onConfirm: (Int, ThemeMode) -> Unit,
 ) {
@@ -1006,6 +1006,26 @@ private fun SettingsDialog(
               onSelect = { selectedTheme = mode },
             )
           }
+        }
+        Spacer(Modifier.height(20.dp))
+        // Acció destructiva: lluny del «+» de crear i amb el text sencer, que demana confirmació.
+        TextButton(
+          onClick = onResetClick,
+          enabled = canReset,
+          colors =
+            ButtonDefaults.textButtonColors(
+              contentColor = MaterialTheme.colorScheme.error,
+              disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            ),
+          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) {
+          Icon(
+            painter = painterResource(R.drawable.ic_delete),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+          )
+          Spacer(Modifier.width(8.dp))
+          Text(text = stringResource(R.string.reset_day), fontSize = 16.sp)
         }
       }
     },
