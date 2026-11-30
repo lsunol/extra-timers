@@ -18,10 +18,7 @@
 
     <!-- Pantalla principal -->
     <string name="create_timer_action">Crea un cronòmetre</string>
-    <string name="create_timer_hint">Prem per començar a comptar</string>
     <string name="field_not_selected">Camp no seleccionat</string>
-    <string name="assign_hint">Tria el camp amb les fletxes</string>
-    <string name="start_hint">Prem «Inicia» per començar a comptar</string>
     <string name="start_timer">Inicia</string>
     <string name="no_free_fields">Tots els camps ja tenen cronòmetre</string>
     <string name="resume">Reprèn</string>

@@ -71,7 +71,6 @@ class MainScreenTest {
     composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").performClick()
 
     composeTestRule.onNodeWithText("Camp no seleccionat").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Prem «Inicia» per començar a comptar").assertIsDisplayed()
     composeTestRule.onAllNodesWithText("00:00").assertCountEquals(1)
     composeTestRule.onNodeWithText("Inicia").assertIsEnabled()
     composeTestRule.onNodeWithText("Atura").assertDoesNotExist()
@@ -81,14 +80,15 @@ class MainScreenTest {
 
   /** Un cop «Inicia», ja comptaria i el botó passa a «Atura», que encara no es pot prémer. */
   @Test
-  fun iniciarElCronometreNou_elPosaEnMarxa_iDemanaCampPerDesar() {
+  fun iniciarElCronometreNou_elPosaEnMarxa_iNoDeixaAturarSenseCamp() {
     mostraPantalla(List(3) { FieldTimer() })
     composeTestRule.onNodeWithContentDescription("Crea un cronòmetre").performClick()
 
     composeTestRule.onNodeWithText("Inicia").performClick()
 
     composeTestRule.onNodeWithText("Atura").assertIsNotEnabled()
-    composeTestRule.onNodeWithText("Tria el camp amb les fletxes").assertIsDisplayed()
+    // L'hero no afegeix cap text d'ajuda: el que es pot fer ho diuen les fletxes i el botó.
+    composeTestRule.onAllNodesWithText("Tria el camp amb les fletxes").assertCountEquals(0)
   }
 
   /** D-11: les fletxes assignen el camp i, en aturar, el crono apareix a la llista. */

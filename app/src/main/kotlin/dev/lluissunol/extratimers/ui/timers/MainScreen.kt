@@ -492,16 +492,16 @@ private fun CreateHero(
       // El botó ja té aquest nom: no s'ha de llegir dues vegades.
       modifier = Modifier.clearAndSetSemantics {},
     )
-    Spacer(Modifier.height(4.dp))
-    Text(
-      text =
-        stringResource(
-          if (noFreeFields) R.string.no_free_fields else R.string.create_timer_hint
-        ),
-      style = MaterialTheme.typography.bodyMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      textAlign = TextAlign.Center,
-    )
+    // Només quan no es pot crear res cal explicar per què: la resta de casos es veuen al botó.
+    if (noFreeFields) {
+      Spacer(Modifier.height(4.dp))
+      Text(
+        text = stringResource(R.string.no_free_fields),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+      )
+    }
   }
 }
 
@@ -510,21 +510,6 @@ private fun CreateHero(
 private fun heroTitle(state: TimersUiState): String =
   state.selectedField?.let { stringResource(R.string.camp, it + 1) }
     ?: stringResource(R.string.field_not_selected)
-
-/**
- * Text d'ajuda de l'hero. Només quan el cronòmetre encara no té camp: explica que cal triar-ne un
- * amb les fletxes (o que no en queda cap de lliure).
- */
-@Composable
-private fun heroHint(state: TimersUiState): String? =
-  when {
-    state.pending == null -> null
-    // Encara no corre: el que cal és engegar-lo (D-10); el camp es tria després, mentre compta.
-    state.pending?.isRunning == false -> stringResource(R.string.start_hint)
-    state.selectedField != null -> null
-    state.hasFreeField -> stringResource(R.string.assign_hint)
-    else -> stringResource(R.string.no_free_fields)
-  }
 
 /**
  * Text del botó principal: «Inicia» per a un cronòmetre nou encara aturat, «Reprèn» per a un camp
@@ -682,16 +667,6 @@ private fun FullHero(
       onPrevious = onPrevious,
       onNext = onNext,
     )
-    heroHint(state)?.let { hint ->
-      Spacer(Modifier.height(if (dense) 4.dp else 6.dp))
-      Text(
-        text = hint,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth(),
-      )
-    }
     Spacer(Modifier.height(if (dense) 8.dp else 12.dp))
     TimerText(
       text = formatElapsed(timer.elapsed(now)),
@@ -746,15 +721,6 @@ private fun CompactHero(
       onPrevious = onPrevious,
       onNext = onNext,
     )
-    heroHint(state)?.let { hint ->
-      Text(
-        text = hint,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth(),
-      )
-    }
     Spacer(Modifier.height(4.dp))
     TimerText(
       text = formatElapsed(timer.elapsed(now)),

@@ -29,6 +29,9 @@ comptar sense haver triat camp i corregir el número si l'organitzador s'ha equi
   resta de l'estat de la jornada. La selecció de camp, en canvi, no es desa: en tornar a obrir
   l'app, si hi ha un cronòmetre sense camp es mostra així i l'organitzador torna a triar.
 
+L'hero **no porta text d'ajuda**: el botó principal i les fletxes ja diuen què es pot fer, i un text
+variable feia créixer el bloc de dalt (el camp i el temps han de quedar sempre a lloc).
+
 Aquestes decisions **substitueixen el flux de D-03** (play/pausa sobre el camp seleccionat): es
 manté l'hero de dalt amb fletxes i la llista de baix, però les fletxes ja no serveixen per navegar
 entre tots els camps, sinó per assignar o moure el cronòmetre actual.
