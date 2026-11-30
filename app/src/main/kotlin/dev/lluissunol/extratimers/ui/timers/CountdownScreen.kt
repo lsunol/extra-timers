@@ -18,14 +18,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,6 +80,10 @@ fun CountdownScreen(
  *
  * Quan els camps han acabat, el peu passa a «Nova jornada» i posa la jornada a zero (tornant a
  * l'estat inicial de la pantalla principal); el gest de retorn fa la mateixa acció que el botó.
+ *
+ * A sota del peu hi ha «Eliminar tots els cronos» (vermell ple, D-17): sortir de la ronda sense
+ * esperar que s'acabi, posant tota la jornada a zero. Demana confirmació perquè és destructiu i el
+ * botó és a tocar del peu.
  */
 @Composable
 internal fun CountdownContent(
@@ -106,6 +117,8 @@ internal fun CountdownContent(
   // El gest de retorn del sistema equival al botó visible (aturar o començar una jornada nova).
   BackHandler { if (finished) onNewDay() else onStopCountdown() }
 
+  var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
+
   Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
     LazyColumn(
       state = listState,
@@ -125,6 +138,52 @@ internal fun CountdownContent(
       finished = finished,
       onStopCountdown = onStopCountdown,
       onNewDay = onNewDay,
+    )
+    // Amb tots els camps acabats el peu ja és «Nova jornada»: dos botons per al mateix sobrarien.
+    if (!finished) {
+      Spacer(Modifier.height(8.dp))
+      Button(
+        onClick = { showDeleteDialog = true },
+        modifier = Modifier.fillMaxWidth().height(56.dp),
+        colors =
+          ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError,
+          ),
+      ) {
+        Icon(
+          painter = painterResource(R.drawable.ic_delete),
+          contentDescription = null,
+          modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(text = stringResource(R.string.delete_all_timers), fontSize = 18.sp)
+      }
+    }
+  }
+
+  if (showDeleteDialog) {
+    AlertDialog(
+      onDismissRequest = { showDeleteDialog = false },
+      title = { Text(stringResource(R.string.confirm_delete_all_title)) },
+      text = { Text(stringResource(R.string.confirm_delete_all_message)) },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            showDeleteDialog = false
+            onNewDay()
+          },
+          colors =
+            ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        ) {
+          Text(stringResource(R.string.delete))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showDeleteDialog = false }) {
+          Text(stringResource(R.string.cancel))
+        }
+      },
     )
   }
 }

@@ -43,6 +43,10 @@
 
     <!-- Pantalla de compte enrere -->
     <string name="stop_countdown">Atura compte enrere</string>
+    <string name="delete_all_timers">Eliminar tots els cronos</string>
+    <string name="confirm_delete_all_title">Eliminar tots els cronos?</string>
+    <string name="confirm_delete_all_message">S\'atura el compte enrere i es posen tots els temps a zero per començar de nou. Els camps es conserven.</string>
+    <string name="delete">Elimina</string>
     <string name="new_day">Nova jornada</string>
     <string name="all_finished">Tots els camps han acabat</string>
     <!-- Lectura de la fila sencera amb context (TalkBack) -->
