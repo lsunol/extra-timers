@@ -10,11 +10,13 @@ Fet per a un sol usuari, sense comptes, xarxa ni backend: tot passa al telèfon.
 
 ## Què fa
 
-- **Camp actual** amb indicador gran, fletxes per navegar i botó play/pausa que acumula el temps
-  extra d'aquell camp (cada aturada compta).
-- **Configuració** de camps: nom opcional, afegir, esborrar i ajustar amb −/+.
+- **Crea cronòmetres**: una icona gran els crea a 00:00 i els engega l'organitzador amb «Inicia»; el
+  camp s'assigna després amb les fletxes (només camps lliures) i el temps es desa amb «Atura».
+- **Camps**: nombre configurable (1…99); les files de la llista mostren el temps acumulat i, en
+  tocar-les, es reprèn aquell camp o se'n corregeix el número amb les fletxes.
 - **Final de jornada:** un sol botó engega alhora tots els comptes enrere amb temps > 0, ordenats
-  pel que acaba abans, amb el número de camp ben gros.
+  pel que acaba abans, amb el número de camp ben gros. Des de la mateixa pantalla es pot aturar la
+  ronda o eliminar tots els cronos per començar de nou.
 - **Xiulet fiable:** servei en primer pla i alarmes exactes, així que sona encara que la pantalla
   s'apagui o el sistema entri en Doze. El volum és el **multimèdia**, no el d'alarma.
 - Pantalla encesa durant el compte enrere, tema clar/fosc/sistema i estat que sobreviu a la mort
@@ -53,7 +55,7 @@ sense keystore, `assembleDebug` segueix funcionant.
 
 ## Versions
 
-Versió actual: **1.0.0** (etiqueta `v1.0.0`). Per recuperar una versió concreta:
+Versió actual: **2.0.0** (etiqueta `v2.0.0`). Per recuperar una versió concreta:
 
 ```bash
 git switch -c la-meva-copia v1.0.0
