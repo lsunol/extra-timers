@@ -37,7 +37,9 @@ Construir l'APK d'una versió antiga: `git switch -c v1.0.0-copia v1.0.0 && ./gr
 
 Cada versió tancada es desa també com a **APK signat** fora del repositori, en una carpeta germana
 del projecte: `extra-timers-releases/<versió>/extra-timers-<versió>.apk`. Així la 1.0.0 és
-instal·lable sense haver de reconstruir res.
+instal·lable sense haver de reconstruir res. Al costat hi ha també `extra-timers.git.bundle`
+(`git bundle create … --all`), que permet reconstruir el repositori sencer amb les etiquetes
+(`git clone extra-timers.git.bundle`) si es perd la carpeta del projecte.
 
 El repositori no té remot: les etiquetes viuen només en aquesta màquina. Si es vol una còpia
 fora del disc local, `git bundle create ../extra-timers.bundle --all` o pugeu el repo a un remot
