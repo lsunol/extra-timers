@@ -1,0 +1,66 @@
+Extra Timers
+Copyright 2026 Lluís Suñol
+
+El codi d'aquest projecte es distribueix sota la llicència Apache License 2.0 (vegeu LICENSE).
+
+Aquest producte inclou o fa servir components de tercers:
+
+--------------------------------------------------------------------------------
+1. Skills d'agent copiades a `.agents/skills/` (còpies sense modificar de l'origen)
+--------------------------------------------------------------------------------
+
+- `android-cli`
+  Origen: https://github.com/android/skills (devtools/android-cli)
+  Llicència: Apache License 2.0 — https://www.apache.org/licenses/LICENSE-2.0
+
+- `compose-state-and-effects`, `kotlin-concurrency-and-flow`
+  Origen: https://github.com/chrisbanes/skills
+  Llicència: Apache License 2.0 — https://www.apache.org/licenses/LICENSE-2.0
+
+- `ui-ux-pro-max`
+  Origen: https://github.com/nextlevelbuilder/ui-ux-pro-max-skill
+  Llicència: MIT, text íntegre a continuació.
+
+  MIT License
+
+  Copyright (c) 2024 Next Level Builder
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+Els fitxers d'aquestes skills es poden reinstal·lar des del seu origen amb
+`npx skills experimental_install` (vegeu `skills-lock.json`). Les llicències Apache 2.0
+requereixen conservar els avisos de copyright de l'origen; si redistribueixes aquest
+repositori, mantén aquest NOTICE.
+
+--------------------------------------------------------------------------------
+2. `docs/design/reference/a-anadido-html.zip`
+--------------------------------------------------------------------------------
+
+Export de disseny propi (maqueta HTML generada per a aquest projecte). Inclou React i
+`react-dom` com a dependències empaquetades, sota llicència MIT
+(https://github.com/facebook/react/blob/main/LICENSE).
+
+--------------------------------------------------------------------------------
+3. Recursos propis
+--------------------------------------------------------------------------------
+
+- `app/src/main/res/raw/whistle.ogg`: xiulet d'àrbitre sintetitzat amb `ffmpeg` per a aquest
+  projecte. El script que el genera (`scripts/generate-whistle.sh`) és al repositori.
+- Icona i il·lustracions (`app/src/main/res/drawable/`, `mipmap-*`): creades per a aquest
+  projecte sota la mateixa llicència Apache 2.0.

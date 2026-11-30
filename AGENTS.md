@@ -100,6 +100,12 @@ Projecte (`.agents/skills/`, `skills-lock.json`): `compose-state-and-effects`,
 `mobile-android-design`, `edge-to-edge`, `compose-ui-testing-patterns`, `testing-setup`,
 `lluissunol-apk-signing`, `agp-9-upgrade`. Restaurar les de projecte: `npx skills experimental_install`.
 
+## Llicència
+
+Codi sota **Apache License 2.0** (`LICENSE`). Els components de tercers (skills a
+`.agents/skills/`, export de disseny de referència) mantenen les seves llicències i
+s'atribueixen a `NOTICE`: si redistribueixes el repositori, no esborris aquest fitxer.
+
 ## Versions
 
 Cada versió es marca amb una etiqueta de git `vX.Y.Z` sobre `main` (versió actual: **1.0.0**).
